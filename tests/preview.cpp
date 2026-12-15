@@ -24,7 +24,7 @@ int wmain(int argc,wchar_t** argv) {
         } while(GetTickCount64()<end);
     };
     auto fits=[&]() {
-        HWND child=FindWindowExW(host,nullptr,L"ScreenFractalWindow",nullptr);
+        HWND child=FindWindowExW(host,nullptr,L"GlimlowWindow",nullptr);
         DWORD pid=0;
         RECT a{},b{};
         if(!child) return false;

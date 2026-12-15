@@ -1,4 +1,4 @@
-param([string]$WixBin = $env:WIX_BIN, [version]$Version = '1.0.1',[string]$Output = 'dist')
+param([string]$WixBin = $env:WIX_BIN, [version]$Version = '1.1.0',[string]$Output = 'dist')
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 if (!$WixBin) {
@@ -19,11 +19,17 @@ $license = ((Get-Content -Raw LICENSE).Trim() -replace '\r?\n','\par ')
 Set-Content -Path build\license.rtf -Encoding ascii -Value ('{\rtf1\ansi\deff0{\fonttbl{\f0 Segoe UI;}}\f0\fs19 '+$license+'}')
 & "$WixBin\candle.exe" -nologo "-dVersion=$Version" -out build\product.wixobj installer\product.wxs
 if ($LASTEXITCODE) {throw 'WiX compilation failed'}
-$msi = Join-Path $Output 'ScreenFractal-x64.msi'
+$msi = Join-Path $Output 'Glimlow-x64.msi'
 & "$WixBin\light.exe" -nologo -ext "$WixBin\WixUIExtension.dll" -pdbout build\product.wixpdb -out $msi build\product.wixobj
 if ($LASTEXITCODE) {throw 'WiX linking failed'}
-Copy-Item build\Release\ScreenFractal.exe,build\Release\ScreenFractal.scr -Destination $Output
-$sums = foreach ($file in @('ScreenFractal-x64.msi','ScreenFractal.exe','ScreenFractal.scr')) {
+Copy-Item build\Release\Glimlow.exe,build\Release\Glimlow.scr -Destination $Output
+# Preserve existing /releases/latest/download links through the rename.
+$files = foreach ($suffix in @('-x64.msi','.exe','.scr')) {
+    Copy-Item -LiteralPath (Join-Path $Output "Glimlow$suffix") -Destination (Join-Path $Output "ScreenFractal$suffix")
+    "Glimlow$suffix"
+    "ScreenFractal$suffix"
+}
+$sums = foreach ($file in $files) {
     $hash = Get-FileHash -LiteralPath (Join-Path $Output $file) -Algorithm SHA256
     "$($hash.Hash.ToLowerInvariant())  $file"
 }

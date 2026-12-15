@@ -15,6 +15,6 @@ jobs:
       - name: Retain tested binaries
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ScreenFractal-x64
+          name: Glimlow-x64
           path: dist/*
           if-no-files-found: error

@@ -1,4 +1,4 @@
-# How Screen Fractal works
+# How Glimlow works
 
 The C++20 app and Windows screen saver share the same Win32 host and Direct3D 11 renderer. The executable contains the compiled HLSL shaders. Installation also puts a copy with the `.scr` extension in System32 so Windows can discover it.
 
@@ -38,10 +38,10 @@ Install Visual Studio 2022 or 2026 with Desktop development with C++, CMake tool
 ```powershell
 .\build.ps1 -Package
 .\build\Release\FractalLab.exe verify
-.\build\Release\PreviewCheck.exe "$PWD\dist\ScreenFractal.scr"
+.\build\Release\PreviewCheck.exe "$PWD\dist\Glimlow.scr"
 ```
 
-The package step downloads WiX 3.14.1 into the ignored `.tools` directory and checks its SHA-256. To use an existing toolset, pass `-WixBin` with the folder containing candle.exe and light.exe. Outputs are in `dist`. The GitHub Windows workflow runs installation, upgrade from a synthetic older MSI, repair and removal in a disposable VM. The installer test intentionally removes the screen saver file to exercise repair and is restricted to hosted runners.
+The package step downloads WiX 3.14.1 into the ignored `.tools` directory and checks its SHA-256. To use an existing toolset, pass `-WixBin` with the folder containing candle.exe and light.exe. Outputs are in `dist`. The GitHub Windows workflow runs installation, upgrade from the checksum-verified Screen Fractal 1.0.1 MSI, repair and removal in a disposable VM. The installer test intentionally removes the screen saver file to exercise repair and is restricted to hosted runners.
 
 ## Local graphics tests
 
@@ -64,6 +64,10 @@ ffmpeg -f rawvideo -pixel_format rgba -video_size 1280x720 -framerate 30 -i buil
 
 After the filename, arguments are width, height, mode, starting time in seconds, frame count, seconds per frame, and display index. Modes 0–3 follow the keyboard controls. The raw output contains only the artwork.
 
+## Upgrade compatibility
+
+The Glimlow installer keeps the previous UpgradeCode and the installed `System32\ScreenFractal.scr` path. Windows stores that path in each user's profile. The screensaver resource, program name, and Start menu shortcut all say Glimlow. The app now installs under `Program Files\Glimlow` with a new component GUID.
+
 ## Website
 
 The repository root contains `vercel.json`. It serves only `public/` and skips installation and compilation. The website needs no API keys, package manager, or Windows build. For a local preview, run `python -m http.server 8124 --bind 127.0.0.1 --directory public` from the repository root and open [localhost](http://127.0.0.1:8124/). The shader loads over HTTP.
@@ -71,6 +75,6 @@ The repository root contains `vercel.json`. It serves only `public/` and skips i
 - `camera.js` opens with a 5.2-second camera move through two counter-rotating glass rings. Both use one image. A temporary canvas traces logarithmic spirals around the moving center, then disappears with the rings. Click, scroll, or press a key to skip. Reduced motion skips the opening, disables automatic playback, and switches to a normal page layout.
 - `demo.js` and `field.frag` mirror the primary display's clocks and orbit from `src/scene.h` and `src/art.hlsl`. Check both versions together when changing the math. The interactive preview uses WebGL 2 and falls back to local recordings on unsupported browsers.
 - `app.js` handles the scroll transitions, playback, and dimming preview. To inspect each chapter without animation, use `?screenshot=1&p=0` and change `p` to `0.25`, `0.5`, `0.75`, or `1`.
-- The download links follow the latest GitHub release. Keep the filenames `ScreenFractal-x64.msi`, `ScreenFractal.exe`, and `SHA256SUMS.txt` stable across releases.
+- The download links follow the latest GitHub release. Keep the filenames `Glimlow-x64.msi`, `Glimlow.exe`, and `SHA256SUMS.txt` stable across releases. The package script also creates identical copies under the three old ScreenFractal filenames for existing download links. Publish those alongside the Glimlow files.
 
-[Return to Screen Fractal](../README.md)
+[Return to Glimlow](../README.md)

@@ -2,11 +2,11 @@
 100 ICON "app.ico"
 STRINGTABLE
 BEGIN
-    1 "Screen Fractal"
+    1 "Quellume"
 END
 1 VERSIONINFO
- FILEVERSION 1,0,1,0
- PRODUCTVERSION 1,0,1,0
+ FILEVERSION 1,1,0,0
+ PRODUCTVERSION 1,1,0,0
  FILEOS VOS_NT_WINDOWS32
  FILETYPE VFT_APP
 BEGIN
@@ -14,10 +14,10 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "FileDescription", "Screen Fractal"
-            VALUE "ProductName", "Screen Fractal"
-            VALUE "FileVersion", "1.0.1.0"
-            VALUE "ProductVersion", "1.0.1.0"
+            VALUE "FileDescription", "Quellume"
+            VALUE "ProductName", "Quellume"
+            VALUE "FileVersion", "1.1.0.0"
+            VALUE "ProductVersion", "1.1.0.0"
             VALUE "CompanyName", "Emmett Shaughnessy"
             VALUE "LegalCopyright", "Copyright (c) 2026 Emmett Shaughnessy"
         END

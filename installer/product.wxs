@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="Screen Fractal" Manufacturer="Emmett Shaughnessy"
+  <Product Id="*" Name="Quellume" Manufacturer="Emmett Shaughnessy"
            Version="$(var.Version)" Language="1033" UpgradeCode="{7E58CCA3-C1CE-43FF-AD48-16201D79BA9A}">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"
-             Description="Screen Fractal desktop app and Windows screen saver" />
-    <MajorUpgrade DowngradeErrorMessage="A newer version of Screen Fractal is already installed."
+             Description="Quellume desktop app and Windows screen saver" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Quellume is already installed."
                   Schedule="afterInstallInitialize" />
     <MediaTemplate EmbedCab="yes" />
     <!-- Windows Installer can report WindowsBuild 9600 even on Windows 11. -->
@@ -12,16 +12,16 @@
       <RegistrySearch Id="ReadCurrentBuild" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
                       Name="CurrentBuildNumber" Type="raw" Win64="yes" />
     </Property>
-    <Condition Message="Screen Fractal requires 64-bit Windows 10 version 1703 or newer.">Installed OR (VersionNT64 AND OSBUILD &gt;= 15063)</Condition>
+    <Condition Message="Quellume requires 64-bit Windows 10 version 1703 or newer.">Installed OR (VersionNT64 AND OSBUILD &gt;= 15063)</Condition>
     <Icon Id="AppIcon.ico" SourceFile="src\app.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/RealEmmettS/Screen-Fractal" />
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
-        <Directory Id="INSTALLDIR" Name="Screen Fractal">
-          <Component Id="Application" Guid="{B62D1996-1911-4E97-9251-3691D2FD25CC}" Win64="yes">
-            <File Id="AppFile" Source="build\Release\ScreenFractal.exe" KeyPath="yes">
-              <Shortcut Id="StartShortcut" Directory="ProgramMenuFolder" Name="Screen Fractal"
+        <Directory Id="INSTALLDIR" Name="Quellume">
+          <Component Id="Application" Guid="{44BF9700-A24E-40A6-A33C-5F09A9CC1B96}" Win64="yes">
+            <File Id="AppFile" Source="build\Release\Quellume.exe" KeyPath="yes">
+              <Shortcut Id="StartShortcut" Directory="ProgramMenuFolder" Name="Quellume"
                         Description="Evolving mathematical artwork across all your displays" Advertise="yes"
                         Icon="AppIcon.ico" WorkingDirectory="INSTALLDIR" />
             </File>
@@ -32,11 +32,12 @@
       <Directory Id="ProgramMenuFolder" />
       <Directory Id="System64Folder">
         <Component Id="Saver" Guid="{F86D1372-856A-4827-B2DD-633EA2E0DB09}" Win64="yes">
-          <File Id="SaverFile" Source="build\Release\ScreenFractal.scr" KeyPath="yes" />
+          <!-- Keep the path stored in each existing Windows user profile. -->
+          <File Id="SaverFile" Name="ScreenFractal.scr" Source="build\Release\Quellume.scr" KeyPath="yes" />
         </Component>
       </Directory>
     </Directory>
-    <Feature Id="Complete" Title="Screen Fractal" Level="1">
+    <Feature Id="Complete" Title="Quellume" Level="1">
       <ComponentRef Id="Application" />
       <ComponentRef Id="Saver" />
     </Feature>

@@ -44,7 +44,7 @@ void verify() {
     require(brightness(true,999999)==brightness(true,1800));
     for(int bits=0;bits<8;++bits) require(stayAwake(bits&1,bits&2,bits&4)==(bits==7));
     require(resolution(3840,2160,1).w==1920 && resolution(600,800,1).h==800);
-    wchar_t name[]=L"ScreenFractal.scr", preview[]=L"/P", hw[]=L"442", config[]=L"/c:12", start[]=L"/s";
+    wchar_t name[]=L"Quellume.scr", preview[]=L"/P", hw[]=L"442", config[]=L"/c:12", start[]=L"/s";
     wchar_t* args[]={name,preview,hw};
     require(parse(1,args,true).mode==Mode::Settings && parse(1,args,false).mode==Mode::App);
     require(parse(2,args,true).mode==Mode::Invalid && parse(3,args,true).mode==Mode::Preview);

@@ -28,7 +28,7 @@ Renderer::Renderer() {
             break;
         }
     }
-    if (!device) throw GraphicsError(E_FAIL,"Screen Fractal requires a Direct3D 11 graphics driver (feature level 10 or newer).");
+    if (!device) throw GraphicsError(E_FAIL,"Quellume requires a Direct3D 11 graphics driver (feature level 10 or newer).");
     check(device->CreateVertexShader(VertexCode,sizeof VertexCode,nullptr,&vertex),"Cannot load vertex shader");
     check(device->CreatePixelShader(SilkCode,sizeof SilkCode,nullptr,&pixel[0]),"Cannot load Silk");
     check(device->CreatePixelShader(PrismCode,sizeof PrismCode,nullptr,&pixel[1]),"Cannot load Prism");

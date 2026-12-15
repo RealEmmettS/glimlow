@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Glimlow" Manufacturer="Emmett Shaughnessy"
+           Version="$(var.Version)" Language="1033" UpgradeCode="{7E58CCA3-C1CE-43FF-AD48-16201D79BA9A}">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"
+             Description="Glimlow desktop app and Windows screen saver" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Glimlow is already installed."
+                  Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" />
+    <!-- Windows Installer can report WindowsBuild 9600 even on Windows 11. -->
+    <Property Id="OSBUILD">
+      <RegistrySearch Id="ReadCurrentBuild" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+                      Name="CurrentBuildNumber" Type="raw" Win64="yes" />
+    </Property>
+    <Condition Message="Glimlow requires 64-bit Windows 10 version 1703 or newer.">Installed OR (VersionNT64 AND OSBUILD &gt;= 15063)</Condition>
+    <Icon Id="AppIcon.ico" SourceFile="src\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/RealEmmettS/glimlow" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="Glimlow">
+          <Component Id="Application" Guid="{8B82C072-B2BA-4FAE-9EDF-78453E90B683}" Win64="yes">
+            <File Id="AppFile" Source="build\Release\Glimlow.exe" KeyPath="yes">
+              <Shortcut Id="StartShortcut" Directory="ProgramMenuFolder" Name="Glimlow"
+                        Description="Evolving mathematical artwork across all your displays" Advertise="yes"
+                        Icon="AppIcon.ico" WorkingDirectory="INSTALLDIR" />
+            </File>
+            <File Id="License" Source="LICENSE" Name="LICENSE.txt" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="System64Folder">
+        <Component Id="Saver" Guid="{F86D1372-856A-4827-B2DD-633EA2E0DB09}" Win64="yes">
+          <!-- Keep the path stored in each existing Windows user profile. -->
+          <File Id="SaverFile" Name="ScreenFractal.scr" Source="build\Release\Glimlow.scr" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="Complete" Title="Glimlow" Level="1">
+      <ComponentRef Id="Application" />
+      <ComponentRef Id="Saver" />
+    </Feature>
+    <UIRef Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="build\license.rtf"/>
+  </Product>
+</Wix>

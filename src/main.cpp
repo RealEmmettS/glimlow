@@ -10,8 +10,8 @@
 namespace sf {
 using Clock=std::chrono::steady_clock;
 using Seconds=std::chrono::duration<double>;
-constexpr wchar_t windowClass[]=L"QuellumeWindow";
-constexpr wchar_t title[]=L"Quellume";
+constexpr wchar_t windowClass[]=L"ScreenFractalWindow";
+constexpr wchar_t title[]=L"Screen Fractal";
 constexpr UINT reconfigure=WM_APP+1;
 constexpr UINT toggle=WM_APP+2;
 
@@ -75,7 +75,7 @@ class App {
         DWORD style=preview()?WS_CHILD:WS_POPUP;
         DWORD ex=first?(preview()?0:WS_EX_APPWINDOW):WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE;
         HWND owner=preview()?options.parent:mainWindow;
-        HWND hwnd=CreateWindowEx(ex,windowClass,first?title:L"Quellume Display",style,
+        HWND hwnd=CreateWindowEx(ex,windowClass,first?title:L"Screen Fractal Display",style,
             rect.left,rect.top,rect.right-rect.left,rect.bottom-rect.top,owner,nullptr,instance,this);
         if(!hwnd) throw std::runtime_error("Cannot open display window");
         return hwnd;
@@ -398,7 +398,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
     if(args.mode==Mode::Invalid) return 1;
     if(args.mode==Mode::Settings) {
         MessageBox(IsWindow(args.parent)?args.parent:nullptr,
-            L"Quellume evolves automatically across your displays.\n\n"
+            L"Screen Fractal evolves automatically across your displays.\n\n"
             L"After 20 minutes, the artwork gradually dims. While plugged in, fullscreen keeps the computer and displays awake.\n\n"
             L"Open the app to shuffle with F or preview styles with 1, 2 and 3. Press 0 to resume automatic motion.",
             title,MB_OK|MB_ICONINFORMATION);
@@ -406,7 +406,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
     }
     try {App(instance,args).run();}
     catch(const std::exception& e) {
-        if(args.mode==Mode::App) MessageBoxA(nullptr,e.what(),"Quellume",MB_OK|MB_ICONERROR);
+        if(args.mode==Mode::App) MessageBoxA(nullptr,e.what(),"Screen Fractal",MB_OK|MB_ICONERROR);
         return 1;
     }
     return 0;

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.23)
-project(ScreenFractal VERSION 1.0.0 LANGUAGES CXX RC)
+project(ScreenFractal VERSION 1.0.1 LANGUAGES CXX RC)
 if(NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Use a 64-bit MSVC toolchain with the Windows SDK")
 endif()

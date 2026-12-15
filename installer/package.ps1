@@ -1,4 +1,4 @@
-param([string]$WixBin = $env:WIX_BIN, [version]$Version = '1.0.0',[string]$Output = 'dist')
+param([string]$WixBin = $env:WIX_BIN, [version]$Version = '1.0.1',[string]$Output = 'dist')
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 if (!$WixBin) {

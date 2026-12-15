@@ -24,13 +24,13 @@ function Assert-Payload {
     if (!(Test-Path $link)) {throw 'Missing Start menu shortcut'}
     $items = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
         Where-Object { $_.DisplayName -eq 'Screen Fractal' })
-    if ($items.Count -ne 1 -or $items[0].DisplayVersion -ne '1.0.0') {throw 'Unexpected installed version'}
+    if ($items.Count -ne 1 -or $items[0].DisplayVersion -ne '1.0.1') {throw 'Unexpected installed version'}
 }
 function Assert-Clean {
     foreach ($path in @($app,$saver,$link)) {if (Test-Path -LiteralPath $path) {throw "Unexpected file $path"}}
 }
 Assert-Clean
-& '.\installer\package.ps1' -Version '0.9.0' -Output 'build\prior'
+& '.\installer\package.ps1' -Version '1.0.0' -Output 'build\prior'
 $older = (Resolve-Path 'build\prior\ScreenFractal-x64.msi').Path
 Invoke-MsiCheck '/i' $older 'InstallOlderFixture'
 Invoke-MsiCheck '/i' $release 'Upgrade'

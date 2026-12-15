@@ -4,7 +4,7 @@
 <p align="center">
   <a href="https://github.com/RealEmmettS/Screen-Fractal/releases/latest/download/ScreenFractal-x64.msi"><strong>Download the latest Windows installer</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/RealEmmettS/Screen-Fractal/releases/download/v1.0.0/ScreenFractal-x64.msi">Version 1.0.0 MSI</a>
+  <a href="https://github.com/RealEmmettS/Screen-Fractal/releases/download/v1.0.1/ScreenFractal-x64.msi">Version 1.0.1 MSI</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/RealEmmettS/Screen-Fractal/releases/latest">Release notes</a>
 </p>
@@ -21,7 +21,7 @@ Leave your PC running a build, hosting a remote session, or playing music. Scree
 
 You need **Windows 10 version 1703 or later, or Windows 11**, a 64-bit x64 PC, and a Direct3D 11 graphics driver with feature level 10 or higher.
 
-1. Download [ScreenFractal-x64.msi](https://github.com/RealEmmettS/Screen-Fractal/releases/latest/download/ScreenFractal-x64.msi) and run it. The installer needs administrator access to add the Windows screen saver. This release is unsigned. [SHA-256 checksums](https://github.com/RealEmmettS/Screen-Fractal/releases/download/v1.0.0/SHA256SUMS.txt) are available for version 1.0.0.
+1. Download [ScreenFractal-x64.msi](https://github.com/RealEmmettS/Screen-Fractal/releases/latest/download/ScreenFractal-x64.msi) and run it. The installer needs administrator access to add the Windows screen saver. This release is unsigned. [SHA-256 checksums](https://github.com/RealEmmettS/Screen-Fractal/releases/download/v1.0.1/SHA256SUMS.txt) are available for version 1.0.1.
 2. Open **Screen Fractal** from Start and click the fullscreen icon in the upper right. To keep it handy, right-click the running app on the taskbar and choose **Pin to taskbar**.
 3. For automatic startup when idle, search Start for **Change screen saver**. Choose **Screen Fractal**, set your wait time, then select **Apply**. Installation leaves your current choice in place. [Windows screen saver help](https://support.microsoft.com/en-us/windows/experience/configure-a-screen-saver-in-windows)
 

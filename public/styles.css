@@ -5,6 +5,16 @@
   font-display: swap;
 }
 
+/* Google Fonts subset for Glimlow. Optical size 110, softness 42, wonk 0. */
+@font-face {
+  font-family: Fraunces;
+  src: url(assets/fraunces-glimlow.woff2) format('woff2');
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+47, U+69, U+6C-6D, U+6F, U+77;
+}
+
 :root {
   color-scheme: dark;
   --paper: #faf6eb;
@@ -45,8 +55,14 @@ header {
   background: linear-gradient(to bottom, rgb(5 4 11 / .87), rgb(5 4 11 / .64) 48%, transparent);
 }
 header a { pointer-events: auto; }
-.brand { display: flex; gap: .55em; align-items: center; font-weight: 560; font-size: 1.13em; letter-spacing: -.045em; }
-.brand img { width: 1.15em; height: auto; }
+h1, .brand {
+  font-family: Fraunces, Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -.025em;
+}
+.brand { display: flex; gap: .38em; align-items: center; font-size: 1.5em; line-height: 1.2; }
+.brand img { width: .92em; height: auto; }
 .cta, .round, .text-action {
   display: inline-flex;
   align-items: center;
@@ -108,8 +124,7 @@ header .cta { min-height: 2.85em; font-size: max(14px,.79rem); padding: 0 1.2em;
 .layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 .front { z-index: 2; }
 .copy { z-index: 1; position: relative; }
-h1, h2 { font-weight: 550; letter-spacing: -.064em; line-height: 1.015; text-wrap: balance; }
-h2 { font-size: clamp(3rem, min(4.68vw, 8.15svh), 6rem); }
+h2 { font-size: clamp(3rem, min(4.68vw, 8.15svh), 6rem); font-weight: 550; letter-spacing: -.064em; line-height: 1.015; text-wrap: balance; }
 .copy p, .console p { margin-top: 1.35em; max-width: 25em; text-wrap: pretty; color: #ebe6e3; }
 .hero { background: #030207; padding-left: var(--side); }
 .hero .world { transform-origin: 69.5% 52%; }
@@ -146,13 +161,11 @@ h2 { font-size: clamp(3rem, min(4.68vw, 8.15svh), 6rem); }
 .finale .wave { translate: 17% 18%; }
 .hero-copy > img { display: block; width: clamp(44px, min(4.1vw, 7svh), 86px); height: auto; margin: 0 0 min(2.24vw, 3.9svh) -.22rem; }
 h1 {
-  font-size: clamp(3rem, min(8.15vw, 14.5svh), 11rem);
-  font-weight: 610;
+  font-size: clamp(3rem, min(10vw, 17.8svh), 13rem);
   /* Keep spacing constant when the animated letters rejoin each word. */
   font-kerning: none;
   line-height: .87;
-  letter-spacing: -.077em;
-  margin-left: -.047em;
+  margin-left: -.04em;
 }
 h1 > span { display: block; }
 h1 span span { display: inline-block; }
@@ -286,12 +299,12 @@ noscript { position: absolute; bottom: 10px; }
   .hero .world { mask-image: linear-gradient(to bottom, #09060d 56%, transparent 94%); }
   .hero .world.front { z-index: 0; }
   .hero-copy > img { width: clamp(38px, 5.5svh, 60px); margin-bottom: 2svh; }
-  h1 { font-size: min(20vw, 12.2svh); line-height: .89; }
+  h1 { font-size: min(24vw, 13.2svh); line-height: .89; }
   .hero p { margin-top: 2.5svh; width: 100%; max-width: 23em; }
   .hero .actions { margin-top: 3svh; gap: .95em; }
   .cta { padding-inline: 1.18em; }
   .cta.link { padding-inline: 0; }
-  .brand { font-size: 1.03em; }
+  .brand { font-size: 1.45em; }
   header .cta { font-size: .84em; padding-inline: 1em; }
   .hero small { font-size: .83em; }
   .console { flex-direction: column; gap: 1.35rem; align-items: flex-start; }
@@ -328,7 +341,7 @@ noscript { position: absolute; bottom: 10px; }
   .hero .actions { gap: 12px; }
   .hero .cta { font-size: 13px; gap: 6px; }
   .hero .primary { padding-inline: 13px; }
-  .brand { font-size: 15px; }
+  .brand { font-size: 21px; }
   .room .world { width: 195vw; left: 25%; }
   .finale nav { font-size: 13px; gap: 1em; }
 }
@@ -340,7 +353,7 @@ noscript { position: absolute; bottom: 10px; }
   .hero .world:not(.front) { left: 60%; }
   .hero .world.front { display: none; }
   .hero-copy > img { width: 36px; }
-  h1 { font-size: min(20vw, 66px); }
+  h1 { font-size: min(24vw, 76px); }
   h2, .night h2, .finale h2 { font-size: 38px; }
   header { padding-block: 10px 18px; background: linear-gradient(#09070eef,#09070ebb,transparent); }
   .night .copy { width: 48vw; }

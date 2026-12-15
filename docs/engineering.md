@@ -68,7 +68,7 @@ After the filename, arguments are width, height, mode, starting time in seconds,
 
 The repository root contains `vercel.json`. It serves only `public/` and skips installation and compilation. The website needs no API keys, package manager, or Windows build. For a local preview, run `python -m http.server 8124 --bind 127.0.0.1 --directory public` from the repository root and open [localhost](http://127.0.0.1:8124/). The shader loads over HTTP.
 
-- `camera.js` moves the separate glass layers on the opening screen. Scrolling or pressing a key skips the shot. Reduced motion also disables automatic playback and switches to a normal page layout.
+- `camera.js` opens with a 5.2-second camera move through two counter-rotating glass rings. Both use one image. A temporary canvas traces logarithmic spirals around the moving center, then disappears with the rings. Click, scroll, or press a key to skip. Reduced motion skips the opening, disables automatic playback, and switches to a normal page layout.
 - `demo.js` and `field.frag` mirror the primary display's clocks and orbit from `src/scene.h` and `src/art.hlsl`. Check both versions together when changing the math. The interactive preview uses WebGL 2 and falls back to local recordings on unsupported browsers.
 - `app.js` handles the scroll transitions, playback, and dimming preview. To inspect each chapter without animation, use `?screenshot=1&p=0` and change `p` to `0.25`, `0.5`, `0.75`, or `1`.
 - The download links follow the latest GitHub release. Keep the filenames `ScreenFractal-x64.msi`, `ScreenFractal.exe`, and `SHA256SUMS.txt` stable across releases.

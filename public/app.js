@@ -136,7 +136,7 @@ addEventListener('scroll', () => {
 addEventListener('resize', update);
 document.addEventListener('visibilitychange', update);
 document.addEventListener('pointermove', event => {
-  if (!story || event.pointerType !== 'mouse' || expanded || capture || current === 1 || current === 3) return;
+  if (!story || event.pointerType !== 'mouse' || expanded || capture || current === 1 || current === 3 || root.classList.contains('opening')) return;
   x = 8 * (event.clientX / innerWidth - .5);
   y = 8 * (event.clientY / innerHeight - .5);
   update();

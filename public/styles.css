@@ -115,6 +115,15 @@ h2 { font-size: clamp(3rem, min(4.68vw, 8.15svh), 6rem); }
 .hero .world { transform-origin: 69.5% 52%; }
 .spiral { transform-origin: 69.5% 52%; }
 .opening .hero:not(.rolling) { visibility: hidden !important; }
+.light-trails {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
 .aperture {
   pointer-events: none;
   position: absolute;
@@ -136,11 +145,14 @@ h2 { font-size: clamp(3rem, min(4.68vw, 8.15svh), 6rem); }
 h1 {
   font-size: clamp(4rem, min(8.95vw, 16svh), 11.8rem);
   font-weight: 610;
+  /* Keep spacing constant when the animated letters rejoin each word. */
+  font-kerning: none;
   line-height: .87;
   letter-spacing: -.077em;
   margin-left: -.047em;
 }
-h1 span { display: block; }
+h1 > span { display: block; }
+h1 span span { display: inline-block; }
 .hero p { width: min(30vw, 22.7em); line-height: 1.48; margin-top: min(2vw, 3.55svh); color: var(--paper); }
 .hero .actions { margin-top: min(2.45vw, 4.35svh); }
 small { display: block; margin-top: .95em; color: #b9b3b8; font-size: max(13px,.75em); }

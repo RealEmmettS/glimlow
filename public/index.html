@@ -18,7 +18,7 @@
     // Avoid flashing the final camera position while the module loads.
     if (!location.hash && !location.search && matchMedia('(prefers-reduced-motion: no-preference) and (min-height: 581px) and (min-width: 356px)').matches) {
       document.documentElement.classList.add('opening');
-      setTimeout(() => document.documentElement.classList.remove('opening'), 4800);
+      setTimeout(() => document.documentElement.classList.remove('opening'), 7500);
     }
   </script>
   <link rel="preload" as="font" type="font/woff2" href="assets/inter.woff2" crossorigin>

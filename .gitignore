@@ -6,3 +6,23 @@
 __pycache__/
 *.pyc
 /style*.rgba
+
+# Local credentials, signing material, and delivery staging
+.env
+.env.*
+!.env.example
+.vercel/
+*.key
+*.p8
+*.p8.encrypted
+*.p12
+*.pfx
+*.pem
+*.cer
+*.certSigningRequest
+*.keychain
+*.keychain-db
+*.mobileprovision
+/incoming/
+/release/
+/development/

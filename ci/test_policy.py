@@ -72,6 +72,27 @@ class Policy(unittest.TestCase):
         for name in names:
             for ext in ('mp4','webp'):
                 self.assertGreater((Path('public/assets')/(name.lower()+'.'+ext)).stat().st_size,1024)
+    def test_signing_boundary(self):
+        workflows = Path('.github/workflows')
+        for file in workflows.glob('*.yml'):
+            if file.name == 'delivery.yml':
+                continue
+            source = file.read_text()
+            self.assertNotRegex(source, r'(?:^|[ {(])secrets[.\[]')
+            self.assertNotIn('secrets: inherit', source)
+            self.assertNotIn('pull_request_target', source)
+        ci = (workflows/'ci.yml').read_text()
+        self.assertIn("needs.gate.result == 'success'", ci)
+        self.assertIn('ci/check-secrets.sh', ci)
+        sign, site = (workflows/'delivery.yml').read_text().split('\n  deploy:')
+        self.assertIn("github.event_name == 'push'", sign)
+        self.assertIn("startsWith(github.ref,'refs/tags/v')", sign)
+        self.assertIn('environment: apple-signing', sign)
+        self.assertIn('script/package-macos.sh --release', sign)
+        self.assertIn('path: dist/Glimlow-macOS-universal.pkg', sign)
+        self.assertNotIn('secrets.APPLE_', site)
+        self.assertNotIn('secrets.VERCEL_', sign)
+
     def test_docs(self):
         self.assertEqual(Path('AGENTS.md').read_bytes(),Path('CLAUDE.md').read_bytes())
         for name in ('AGENTS.md','README.md'):

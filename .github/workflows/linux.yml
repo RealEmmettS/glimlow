@@ -39,7 +39,10 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: linux-${{ matrix.runner }}
-          path: dist/*
+          path: |
+            dist/Glimlow-linux-*.deb
+            dist/Glimlow-linux-*.AppImage
+          if-no-files-found: error
 
   fedora:
     strategy:
@@ -71,5 +74,5 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: linux-rpm-${{ matrix.runner }}
-          path: dist/*.rpm
+          path: dist/Glimlow-linux-*.rpm
           if-no-files-found: error

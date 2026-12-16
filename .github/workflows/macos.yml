@@ -26,5 +26,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: mac-development
-          path: dist/*
+          path: |
+            dist/mac-bundles.tar
+            dist/Glimlow-macOS-universal.pkg
           if-no-files-found: error

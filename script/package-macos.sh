@@ -1,5 +1,10 @@
 #!/bin/bash
+set +x
 set -euo pipefail
+# Keep secrets out of the environment inherited by tools and subprocesses.
+export -n APPLE_CERTIFICATE_P12_BASE64 APPLE_CERTIFICATE_PASSWORD \
+  APPLE_INSTALLER_CERTIFICATE_P12_BASE64 APPLE_INSTALLER_CERTIFICATE_PASSWORD \
+  APPLE_API_KEY_P8_BASE64 APPLE_API_KEY_ID APPLE_API_ISSUER_ID
 cd "$(dirname "$0")/.."
 version=$(cat VERSION)
 out="$PWD/dist/Glimlow-macOS-universal.pkg"
@@ -105,7 +110,7 @@ if [[ ${1:-} == --release ]]; then
   umask 077
   printf %s "$APPLE_API_KEY_P8_BASE64" | base64 -D >"$work/AuthKey.p8"
   xcrun notarytool submit "$out" --key "$work/AuthKey.p8" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID" --wait --timeout 25m --output-format json >"$work/result.json"
-  [[ $(plutil -extract status raw "$work/result.json") == Accepted ]] || { cat "$work/result.json"; exit 1; }
+  [[ $(plutil -extract status raw "$work/result.json") == Accepted ]] || { echo 'Apple did not accept the package. Check the submission in notarytool history.' >&2; exit 1; }
   xcrun stapler staple "$out"
   xcrun stapler validate "$out"
   spctl -a -t install -vv "$out"

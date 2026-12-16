@@ -2,6 +2,13 @@
 
 Glimlow's releases use the same Apple credential names as ND-300 and SD-300. The signing and notarization jobs run in Glimlow. GitHub [returns metadata for stored secrets](https://docs.github.com/en/rest/actions/secrets), so the original key exports or replacements are required. Do not copy private keys into this checkout or send them in chat.
 
+## Public repository safeguards
+
+- GitHub secret scanning and push protection are enabled. The **Glimlow release tags** ruleset limits creation, changes and deletion of `v*` tags to repository admins. A tag can release code only from the history of main. Only tag a reviewed commit. Review changes to every script and workflow that uses production credentials.
+- The CI scope job runs a checksum-pinned Gitleaks scan with redacted output and rejects tracked signing files. Automatic publication also scans the staged release and site. Run `ci/check-secrets.sh` to scan Git history or `ci/check-secrets.sh dist public` to scan local output. The scanner runs on Linux x64 and Apple Silicon.
+- The Apple job receives secrets only for its signing step. Pull requests, ordinary builds and website jobs cannot use these signing secrets. Its upload is restricted to the final named PKG. The public certificate, team name and trusted timestamp are intentionally present in signed software. Base64 is a transport encoding. The encrypted GitHub environment and temporary keychain protect the private keys.
+- Keep credentials out of command traces, logs, issues and support attachments. If a secret is exposed, revoke it at the issuer, replace it in its GitHub environment, and review affected runs and releases. Rotate certificates before expiry. A new app identity requires updating the fingerprint as well as the protected export.
+
 ## Check what is configured
 
 Use a trusted terminal on a Mac with Python 3.10+, OpenSSL, and the GitHub CLI authenticated to RealEmmettS/glimlow. Run from the repository root.

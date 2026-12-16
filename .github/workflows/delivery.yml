@@ -18,7 +18,9 @@ permissions:
   contents: read
 jobs:
   sign:
-    if: inputs.mode == 'release' && contains(inputs.platforms,'mac')
+    if: >-
+      github.repository == 'RealEmmettS/glimlow' && github.event_name == 'push' &&
+      startsWith(github.ref,'refs/tags/v') && inputs.mode == 'release' && contains(inputs.platforms,'mac')
     runs-on: macos-15
     environment: apple-signing
     timeout-minutes: 35
@@ -51,11 +53,15 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: mac-signed
-          path: dist/*.pkg
+          path: dist/Glimlow-macOS-universal.pkg
           if-no-files-found: error
   deploy:
     needs: sign
-    if: always() && !cancelled() && (needs.sign.result == 'success' || (needs.sign.result == 'skipped' && !contains(inputs.platforms, 'mac')))
+    if: >-
+      always() && !cancelled() && github.repository == 'RealEmmettS/glimlow' && github.event_name == 'push' &&
+      ((github.ref == 'refs/heads/main' && inputs.mode == 'site') ||
+       (startsWith(github.ref,'refs/tags/v') && (inputs.mode == 'release' || inputs.mode == 'recover'))) &&
+      (needs.sign.result == 'success' || (needs.sign.result == 'skipped' && !contains(inputs.platforms, 'mac')))
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 25
@@ -87,16 +93,19 @@ jobs:
           else
             python3 ci/release.py site
           fi
+      - name: Scan staged files and prepare deployment tools without credentials
+        run: |
+          if [ -d release ]; then ci/check-secrets.sh release public; else ci/check-secrets.sh public; fi
+          npm install --prefix "$RUNNER_TEMP/vercel" --no-audit --no-fund --ignore-scripts vercel@69.2.0
+          echo "$RUNNER_TEMP/vercel/node_modules/.bin" >> "$GITHUB_PATH"
+          mkdir "$RUNNER_TEMP/site"
+          cp -R public vercel.json "$RUNNER_TEMP/site/"
       - name: Stage the production site
         id: stage
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           : "${VERCEL_TOKEN:?Configure the production environment}" "${VERCEL_PROJECT_ID:?}" "${VERCEL_ORG_ID:?}"
-          npm install --prefix "$RUNNER_TEMP/vercel" --no-audit --no-fund vercel@69.2.0
-          echo "$RUNNER_TEMP/vercel/node_modules/.bin" >> "$GITHUB_PATH"
-          mkdir "$RUNNER_TEMP/site"
-          cp -R public vercel.json "$RUNNER_TEMP/site/"
           cd "$RUNNER_TEMP/site"
           url=$("$RUNNER_TEMP/vercel/node_modules/.bin/vercel" deploy --prod --skip-domain --yes --token "$VERCEL_TOKEN")
           [[ "$url" =~ ^https://[A-Za-z0-9.-]+\.vercel\.app$ ]]

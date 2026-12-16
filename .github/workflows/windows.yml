@@ -17,5 +17,12 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: Glimlow-x64
-          path: dist/*
+          path: |
+            dist/Glimlow-x64.msi
+            dist/Glimlow.exe
+            dist/Glimlow.scr
+            dist/ScreenFractal-x64.msi
+            dist/ScreenFractal.exe
+            dist/ScreenFractal.scr
+            dist/SHA256SUMS.txt
           if-no-files-found: error

@@ -56,6 +56,6 @@ Restore your previous screen saver or remove automatic startup before uninstalli
 
 All three apps maintain **full feature parity** and share the same major and minor version. An isolated patch may update one platform. The next shared release reunites all three. Each download shows its actual version.
 
-CI runs the checks affected by each change. Website-only changes deploy automatically after checks on main. Pushing a stable `vMAJOR.MINOR.PATCH` tag matching VERSION on main automatically publishes the verified installers and deploys the website once all required checks pass. Unchanged installers retain their original bytes and versions. Failed checks stop publication.
+CI runs the checks affected by each change. Website-only changes deploy automatically after checks on main. Pushing a stable `vMAJOR.MINOR.PATCH` tag matching VERSION on main automatically publishes the verified installers and deploys the website once all required checks pass. For a Mac build, the protected job automatically signs the app, screen saver and installer, requests notarization, staples the ticket and verifies Gatekeeper. Unchanged installers retain their original bytes and versions. Failed checks stop publication. Ordinary builds and pull requests run without signing or deployment credentials.
 
 [Build and test instructions](docs/engineering.md) · [Apple signing, deployment and releases](docs/releasing.md) · [MIT license](LICENSE)

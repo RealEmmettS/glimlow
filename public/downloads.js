@@ -20,14 +20,14 @@ function help(os, format, version) {
   if (os === 'windows' && version === '1.1.0') return format === 'exe'
     ? 'Run the portable app on Windows 10 or 11 x64.'
     : 'Run the MSI on Windows 10 or 11 x64, then select Glimlow in Screen Saver Settings.';
-  const settings = 'Press C and choose Activate Glimlow to make it your screen saver. Configure Timer changes when it starts. Restore Previous Saver switches back without uninstalling Glimlow. You can also check for updates here.';
+  const settings = 'Press C for Settings. Choose Activate Glimlow unless it already shows Selected. Configure Timer changes the start delay. Restore Previous Saver switches back. If there’s no saved choice, use Choose Saver.';
   if (os === 'windows') return format === 'exe'
     ? 'Run the portable app on Windows 10 or 11 x64. Automatic playback requires the MSI installer.'
     : 'Run the MSI as administrator on Windows 10 (1703 or newer) or Windows 11 x64 with Direct3D 11. Open Glimlow from Start. ' + settings;
   if (os === 'mac') return 'Run the universal PKG on macOS 13 or later with Metal. Open Glimlow in Applications. ' + settings + ' Allow System Events if prompted. On macOS 26 or later, find Start Screen Saver under Wallpaper → Screen Saver. On older versions, use Lock Screen for timing.';
   return (format === 'AppImage' ? 'Mark the AppImage as executable in Properties, then open it. Keep it in a stable location for automatic startup.'
     : 'Open the package in your software installer, then launch Glimlow from Applications.')
-    + ' Requires a compatible Linux desktop and OpenGL 3.3. Press C to set the idle time, then choose Activate Glimlow. Disable Autostart stops automatic playback. Your desktop controls locking. Check for updates in the same window.';
+    + ' Requires a compatible Linux desktop and OpenGL 3.3. Press C for Settings. Choose Configure Timer, set the minutes, click Done, then Activate Glimlow. Once active, use Save Timer to change the delay. Disable Autostart stops playback. Your desktop controls locking.';
 }
 
 function options(select, values, labels, initial) {

@@ -90,6 +90,15 @@ class Policy(unittest.TestCase):
                     if call.args[0]=='tag':self.assertEqual(call.args[1],'--list')
                 for call in gh.call_args_list:self.assertEqual(call.args[:2],('release','view'))
 
+    def test_unpublished_line(self):
+        def retry():
+            return release_jobs(['macos/App.mm','VERSION'],'1.1.0','2.0.1','HEAD')
+        with patch('scope.git',side_effect=['v2.0.0','','2.0.0']) as git:
+            self.assertEqual(retry(),ALL)
+            self.assertEqual(git.call_args_list[1].args,('merge-base','--is-ancestor','refs/tags/v2.0.0','HEAD'))
+        for answers in ([''],['v2.0.0','','1.1.0']):
+            with patch('scope.git',side_effect=answers), self.assertRaises(ValueError):retry()
+
     def test_versions(self):
         self.assertEqual(release_jobs(['macos/Saver.mm','VERSION'],'2.0.9','2.0.10'),{'mac'})
         self.assertEqual(release_jobs(['linux/update.cpp','VERSION'],'2.0.2','2.1.0'),ALL)
@@ -174,7 +183,7 @@ class Policy(unittest.TestCase):
     def test_signing_boundary(self):
         workflows = Path('.github/workflows')
         for file in workflows.glob('*.yml'):
-            if file.name == 'delivery.yml':
+            if file.name == 'ci.yml':
                 continue
             source = file.read_text()
             self.assertNotRegex(source, r'(?:^|[ {(])secrets[.\[]')
@@ -183,7 +192,21 @@ class Policy(unittest.TestCase):
         ci = (workflows/'ci.yml').read_text()
         self.assertIn("needs.gate.result == 'success'", ci)
         self.assertIn('ci/check-secrets.sh', ci)
-        sign, site = (workflows/'delivery.yml').read_text().split('\n  deploy:')
+        before, signing = ci.split('\n  sign:')
+        sign, publish = signing.split('\n  delivery:')
+        site = (workflows/'delivery.yml').read_text()
+        self.assertNotIn('secrets.', before.replace('check-secrets.sh',''))
+        self.assertNotIn('secrets:', publish)
+        self.assertNotIn('secrets.', publish)
+        self.assertNotIn('secrets: inherit', ci)
+        self.assertNotIn('pull_request_target', ci)
+        self.assertIn("needs.gate.result == 'success'", sign)
+        self.assertIn("needs.sign.result == 'success'", publish)
+        self.assertIn("needs.scope.outputs.mode == 'release'", sign)
+        self.assertIn("contains(needs.scope.outputs.platforms,'mac')", sign)
+        self.assertEqual(sign.count('secrets.APPLE_'), 7)
+        self.assertNotIn('secrets.', sign.split('Sign and notarize')[0])
+        self.assertNotIn('secrets.', sign.split('script/package-macos.sh --release')[1])
         self.assertIn("github.event_name == 'push'", sign)
         self.assertIn("startsWith(github.ref,'refs/tags/v')", sign)
         self.assertIn('environment: apple-signing', sign)

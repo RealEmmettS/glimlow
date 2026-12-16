@@ -37,7 +37,7 @@ def main(argv=None):
                 raise ValueError(f'VERSION is already {current}, latest published is {previous}. '
                                  'Review the pending version before changing it.')
             version = bump(previous, args.bump)
-        jobs = release_jobs(diff(latest, 'HEAD') | {'VERSION'}, previous, version)
+        jobs = release_jobs(diff(latest, 'HEAD') | {'VERSION'}, previous, version, 'HEAD')
     except ValueError as error:
         raise SystemExit(str(error)) from None
     tag = 'v'+version

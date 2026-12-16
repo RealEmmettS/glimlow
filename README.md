@@ -9,7 +9,7 @@
 
 ## Installation
 
-This branch describes Glimlow 2.0. The release page lists the installers already published. The website recommends an installer for your device. Use **Other downloads** to choose another operating system, architecture or format.
+The release page lists the current installers for Glimlow. The website recommends an installer for your device. Use **Other downloads** to choose another operating system, architecture or format.
 
 | Platform | Installer | System requirements |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ Use one increasing release number in `VERSION`. Commit the functional changes an
 
 If the number is already prepared, just run `python3 ci/prepare.py` to preview the release. The planner compares committed changes with the latest published tag and shows which platforms will build. Website and documentation changes need no version bump.
 
-CI runs the checks affected by each change. Website-only changes deploy automatically after checks on main without a tag. Mixed website and app changes ship with the app release. Pushing a stable `vMAJOR.MINOR.PATCH` tag matching VERSION on main automatically publishes the verified installers and deploys the website once all required checks pass. For a Mac build, the protected job automatically signs the app, screen saver and installer, requests notarization, staples the ticket and verifies Gatekeeper. Unchanged installers retain their original bytes and versions. Failed checks stop publication. Ordinary builds and pull requests run without signing or deployment credentials.
+CI runs the checks affected by each change. Website-only changes deploy automatically after checks on main without a tag. Mixed website and app changes ship with the app release. Pushing a stable `vMAJOR.MINOR.PATCH` tag matching VERSION on main automatically publishes the verified installers and deploys the website once all required checks pass. For a Mac build, the protected job automatically signs the app, screen saver and installer, requests notarization, staples the ticket and verifies Gatekeeper. Unchanged installers retain their original bytes and versions. Failed checks stop publication. If a tagged build needs a source fix, the corrected version gets a fresh patch number. Ordinary builds and pull requests run without signing or deployment credentials.
 
 After verification, GitHub Actions updates the `site-production` branch with the static website and published catalog. Vercel automatically deploys this branch through its GitHub integration. CI verifies the live site and restores the previous files if verification fails. The workflow needs no Vercel access token.
 

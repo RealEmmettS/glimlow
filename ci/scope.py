@@ -44,15 +44,24 @@ def semver(text):
     if not re.fullmatch(r'(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)',text,re.ASCII):
         raise ValueError('Expected a stable three-part version')
     return tuple(map(int,text.split('.')))
-def release_jobs(paths,previous,version):
+def release_jobs(paths,previous,version,head=None):
     before,after=semver(previous),semver(version)
     if after<=before:raise ValueError('Release versions must increase')
     jobs=classify(paths,True)
     if not jobs & NATIVE:raise ValueError('No application change since the last release')
-    if after[0]!=before[0] and after[1:]!=(0,0):
+    if after[0]!=before[0] and after[1]!=0:
         raise ValueError('A new major release must start at MAJOR.0.0')
     if after[:2]!=before[:2]:
-        if after[2]:raise ValueError('A new minor release must start at MAJOR.MINOR.0')
+        if after[2]:
+            # A failed .0 tag is immutable. A corrected patch on that line still
+            # builds everything against the last *published* version.
+            base = f'{after[0]}.{after[1]}.0'
+            tag = 'refs/tags/v'+base
+            if not head or not git('tag','--list','v'+base):
+                raise ValueError('A new release line must start at MAJOR.MINOR.0')
+            git('merge-base','--is-ancestor',tag,head)
+            if git('show',tag+':VERSION') != base:
+                raise ValueError('Invalid release line tag')
         return ALL.copy()
     if jobs & NATIVE==NATIVE:return ALL.copy()
     return jobs
@@ -72,7 +81,7 @@ def plan(env,event):
             if git('rev-parse',prev+'^{commit}')!=head:raise ValueError('Moved tag')
             return set(),'recover',prev
         git('merge-base','--is-ancestor',prev,head)
-        return release_jobs(diff(prev,head),prev.removeprefix('v'),version),'release',prev
+        return release_jobs(diff(prev,head),prev.removeprefix('v'),version,head),'release',prev
     fallback=(ALL.copy(),'validate','')
     if kind not in ('push','pull_request'):return fallback
     try:

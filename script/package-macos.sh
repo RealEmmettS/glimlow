@@ -13,6 +13,13 @@ case ${1:-} in
   --release|'') ;;
   *) echo "Usage: $0 [--sign-test | --release]" >&2; exit 2;;
 esac
+if [[ ${1:-} == --release || ${1:-} == --sign-test ]]; then
+  : "${APPLE_CERTIFICATE_P12_BASE64:?Missing application export}" "${APPLE_CERTIFICATE_PASSWORD:?Missing application password}"
+  : "${APPLE_INSTALLER_CERTIFICATE_P12_BASE64:?Missing installer export}" "${APPLE_INSTALLER_CERTIFICATE_PASSWORD:?Missing installer password}"
+  if [[ $1 == --release ]]; then
+    : "${APPLE_API_KEY_P8_BASE64:?Missing notarization key}" "${APPLE_API_KEY_ID:?Missing key ID}" "${APPLE_API_ISSUER_ID:?Missing issuer}"
+  fi
+fi
 mkdir -p dist
 work=$(mktemp -d)
 work=$(cd "$work" && pwd -P)

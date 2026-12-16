@@ -13,11 +13,12 @@ SHARED={'src/art.hlsl','src/journey.h','src/scene.h','src/presets.def','tools/sh
 WINDOWS={'src/main.cpp','src/options.h','src/display.h','src/renderer.cpp','src/renderer.h',
          'src/app.rc','src/app.ico','build.ps1','tests/lab.cpp','tests/preview.cpp','tests/installer.ps1'}
 def consumers(name):
+    if name=='script/release-setup.py':return set()
     if name in DOCS or name.startswith('docs/') and name.endswith('.md'):return set()
     if name in SHARED:return ALL
-    if name in ('src/update.h','tests/core.cpp'):return NATIVE
+    if name in ('src/update.h','tests/core.cpp','tests/feed.py'):return NATIVE
     if name in WINDOWS or name.startswith(('windows/','installer/')):return {'windows'}
-    if name.startswith(('macos/','.codex/')) or name in ('script/build_and_run.sh','script/build-macos.sh','script/package-macos.sh','script/apple-setup.py'):return {'mac'}
+    if name.startswith(('macos/','.codex/')) or name in ('script/build_and_run.sh','script/build-macos.sh','script/package-macos.sh'):return {'mac'}
     if name.startswith('linux/') or name=='script/package-linux.sh':return {'linux'}
     if name.startswith('public/') or name in ('vercel.json','tools/build_wordmark.py','tests/web.py'):return {'web'}
     if name=='script/capture.sh':return {'mac','web'}
@@ -37,7 +38,8 @@ def run(*args):
     return subprocess.check_output(args,timeout=60).decode().strip()
 def git(*args):return run('git',*args)
 def diff(base,head):
-    return set(git('diff','--name-only','--no-renames','-z','--no-ext-diff',base,head,'--').strip('\0').split('\0'))-{''}
+    data=subprocess.check_output(['git','diff','--name-only','--no-renames','-z','--no-ext-diff',base,head,'--'],timeout=60)
+    return set(data.decode().split('\0'))-{''}
 def semver(text):
     if not re.fullmatch(r'(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)',text):
         raise ValueError('Expected a stable three-part version')

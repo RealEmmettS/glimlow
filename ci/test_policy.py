@@ -1,4 +1,4 @@
-import json,tempfile,unittest
+import json,re,tempfile,unittest
 from pathlib import Path
 from scope import classify,release_jobs,ALL,semver
 from release import assemble,PRODUCTS,validate
@@ -36,6 +36,13 @@ class Policy(unittest.TestCase):
             with self.assertRaises(ValueError):assemble('2.0.2','c'*40,{'mac'},old,folder)
             (folder/PRODUCTS['mac'][0]).unlink()
             with self.assertRaises(ValueError):assemble('2.0.2','c'*40,PRODUCTS,None,folder)
+    def test_preset_assets(self):
+        names=re.findall(r'PRESET\((\w+)\)',Path('src/presets.def').read_text())
+        buttons=re.findall(r'data-mode="(\d+)"[^>]*>(\w+)</button>',Path('public/index.html').read_text())
+        self.assertEqual(buttons, [(str(i),name) for i,name in enumerate(names)])
+        for name in names:
+            for ext in ('mp4','webp'):
+                self.assertGreater((Path('public/assets')/(name.lower()+'.'+ext)).stat().st_size,1024)
     def test_docs(self):
         self.assertEqual(Path('AGENTS.md').read_bytes(),Path('CLAUDE.md').read_bytes())
         for name in ('AGENTS.md','README.md'):

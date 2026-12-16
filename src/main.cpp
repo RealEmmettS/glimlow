@@ -59,7 +59,7 @@ class App {
     bool saver() const {return options.mode==Mode::Saver;}
     bool active() const {return running && !locked && !screenOff && !minimized && awake;}
     void power() {
-        bool request=stayAwake(full,active(),ac);
+        bool request=stayAwake(full && !saver(),active(),ac);
         if (request!=holding) {
             EXECUTION_STATE flags=ES_CONTINUOUS;
             if(request) flags|=ES_SYSTEM_REQUIRED|ES_DISPLAY_REQUIRED;

@@ -13,10 +13,11 @@ else()
     target_compile_options(CoreCheck PRIVATE -UNDEBUG)
 endif()
 add_test(NAME core COMMAND CoreCheck)
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+add_test(NAME update-catalog COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/feed.py" "$<TARGET_FILE:CoreCheck>")
 if(WIN32)
     include(windows/build.cmake)
 else()
-    find_package(Python3 COMPONENTS Interpreter REQUIRED)
     add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/metal.h" "${CMAKE_CURRENT_BINARY_DIR}/glsl.h"
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/shaders.py" --native "${CMAKE_CURRENT_BINARY_DIR}"
         DEPENDS src/art.hlsl tools/shaders.py VERBATIM)

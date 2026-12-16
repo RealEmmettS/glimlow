@@ -3,9 +3,19 @@
 #include <cassert>
 #include <numeric>
 #include <limits>
+#include <fstream>
 #include <cstdio>
 using namespace sf;
-int main() {
+int main(int argc,char **argv) {
+    if(argc==5) {
+        std::ifstream input(argv[1]);
+        auto manifest=std::string(std::istreambuf_iterator<char>(input),{});
+        auto offer=update::check(manifest,argv[2],"2.0.0");
+        assert(offer.newer==(std::string(argv[4])=="update"));
+        assert(offer.url==update::base+"download/v2.0.1/"+argv[2]);
+        assert(offer.sha==argv[3]);
+        return 0;
+    }
     assert(brightness(true,1200)==1 && brightness(false,86400)==1);
     assert(std::abs(brightness(true,1500)-.61)<.001 && std::abs(brightness(true,1800)-.22)<.001);
     for(int bits=0;bits<8;bits++) assert(stayAwake(bits&1,bits&2,bits&4)==(bits==7));

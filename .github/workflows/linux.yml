@@ -33,6 +33,7 @@ jobs:
           weston --backend=headless-backend.so --socket=wayland-0 --idle-time=0 >weston.log 2>&1 &
           for _ in {1..30}; do test -S "$XDG_RUNTIME_DIR/wayland-0" && break; sleep .2; done
           GDK_BACKEND=wayland dbus-run-session -- glimlow --smoke-test
+          dbus-run-session -- xvfb-run -a bash linux/check-idle.sh
           dpkg -r glimlow
           dbus-run-session -- xvfb-run -a dist/*.AppImage --appimage-extract-and-run --smoke-test
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -58,7 +59,8 @@ jobs:
           script/package-linux.sh --rpm
       - run: |
           dnf -y -q install ./dist/*.rpm xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers dbus-daemon
-          export XDG_RUNTIME_DIR=$(mktemp -d) DISPLAY=:98 LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=gl
+          XDG_RUNTIME_DIR=$(mktemp -d)
+          export XDG_RUNTIME_DIR DISPLAY=:98 LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=gl
           Xvfb :98 -screen 0 1024x768x24 -nolisten tcp &
           for _ in {1..30}; do test -S /tmp/.X11-unix/X98 && break; sleep .2; done
           dbus-run-session -- glimlow --smoke-test

@@ -39,7 +39,7 @@ bool externalPower(){
 void power(bool active){
     bool want=sf::stayAwake(full,active,ac) && !saver && !smoke;
     if(want && !inhibit) inhibit=gtk_application_inhibit(app,panels.front()->window,
-        GTK_APPLICATION_INHIBIT_IDLE|GTK_APPLICATION_INHIBIT_SUSPEND,"Glimlow fullscreen on external power");
+        GtkApplicationInhibitFlags(GTK_APPLICATION_INHIBIT_IDLE|GTK_APPLICATION_INHIBIT_SUSPEND),"Glimlow fullscreen on external power");
     if(!want && inhibit) {gtk_application_uninhibit(app,inhibit);inhibit=0;}
 }
 void select(sf::Art art) {

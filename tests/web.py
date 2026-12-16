@@ -49,6 +49,22 @@ with sync_playwright() as p:
             page.locator('[data-dialog="install"]').click()
             assert 'package' in page.locator('#instructions').inner_text()
             page.keyboard.press('Escape')
+            # Safari can leave focus on the document until the next scroll frame.
+            # Exercise the shortcut in the same turn as a click for both controls.
+            assert page.evaluate('''() => {
+                const silk = document.querySelector('[data-mode="0"]');
+                const next = document.querySelector('#next-preset');
+                for (const control of [silk, next]) {
+                    document.activeElement.blur();
+                    control.click();
+                    if (document.activeElement !== control) return false;
+                    const mode = Number(document.querySelector('[data-mode][aria-pressed=true]').dataset.mode);
+                    control.dispatchEvent(new KeyboardEvent('keydown', {key:'f', bubbles:true}));
+                    const pressed = document.querySelector('[data-mode][aria-pressed=true]');
+                    if (Number(pressed.dataset.mode) !== (mode+1)%6) return false;
+                }
+                return true;
+            }''')
             page.locator('[data-mode="0"]').click()
             for next_name in ('Prism','Abyss','Bloom','Ember','Echo','Silk'):
                 page.keyboard.press('f')

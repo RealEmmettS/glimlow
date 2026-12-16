@@ -193,6 +193,11 @@ $('#expand-demo').addEventListener('click', () => expand(true));
 exit.addEventListener('click', () => expand(false));
 theatre.addEventListener('pointermove', reveal);
 theatre.addEventListener('pointerdown', reveal);
+// WebKit doesn't always focus a clicked button. Let the demo receive F even
+// before the first scroll frame updates the active section.
+theatre.addEventListener('click', event => {
+  event.target.closest('[data-mode], #next-preset')?.focus({ preventScroll: true });
+});
 document.addEventListener('keydown', event => {
   if ($('dialog[open]') || event.ctrlKey || event.metaKey || event.altKey) return;
   if (expanded && event.key === 'Escape') expand(false);

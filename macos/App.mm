@@ -3,7 +3,7 @@
 #import <IOKit/ps/IOPowerSources.h>
 #import <IOKit/ps/IOPSKeys.h>
 #include <cstdio>
-void showPreferences();
+#import "SettingsWindow.h"
 void checkForUpdates();
 static bool onAC() {
     CFTypeRef info=IOPSCopyPowerSourcesInfo();

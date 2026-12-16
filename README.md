@@ -23,9 +23,9 @@ Run the MSI as administrator and open Glimlow from Start. Press **C** and choose
 
 ### Install on macOS
 
-Run the PKG to install the app and screen saver. In Glimlow press **C** or **⌘,** and choose **Activate Glimlow**. Allow access to System Events if prompted. Glimlow asks macOS to select the saver and confirms the result. If macOS needs a manual choice, select **Open Screen Saver**, then choose **Custom** if shown and select **Glimlow**.
+Run the PKG to install the app and screen saver. Press **C** or **⌘,** to open Glimlow Settings. The window shows the version and update check at the top, followed by the screen saver, start time and previous choice. Choose **Activate Glimlow** unless the window already shows **Selected**. Allow access to System Events if prompted. Glimlow asks macOS to select the saver and confirms the result. If macOS needs a manual choice, select **Open Screen Saver**, then choose **Custom** if shown and select **Glimlow**.
 
-**Configure Timer** opens **Wallpaper → Screen Saver** on macOS 26 and later. Set **Start Screen Saver** to the delay you want. On macOS 13–15 the timer is in **Lock Screen**. Choose a delay shorter than your display sleep interval so the artwork can appear. **Restore Previous Saver** returns to the saved selection and keeps Glimlow installed. If no previous selection was saved, choose another saver in System Settings.
+**Configure Timer** opens **Wallpaper → Screen Saver** on macOS 26 and later. Set **Start Screen Saver** to the delay you want. On macOS 13–15 the timer is in **Lock Screen**. Choose a delay shorter than your display sleep interval so the artwork can appear. **Restore Previous Saver** returns to the saved selection and keeps Glimlow installed. If there’s no saved selection, **Choose Saver** opens the macOS picker. Close Settings with **Esc** or **⌘W** to return to the artwork.
 
 ### Install on Linux
 

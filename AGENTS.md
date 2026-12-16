@@ -10,6 +10,8 @@ Update README.md, AGENTS.md and CLAUDE.md as part of the change that affects the
 - Keep the updater and website on the same per-platform catalog. Compare numeric versions, validate each download against its named SHA-256 digest, preserve installer type and architecture, and reject downgrades. On Windows explain the MSI upgrade to portable users.
 - Exercise the native catalog test on each OS and verify releases with the procedures in [the engineering guide](docs/engineering.md) and [the signing guide](docs/releasing.md).
 
+- Keep Mac Settings in one compact, nonmodal window with separate rows for the saver, timer and previous choice. Opening Settings must never prompt for Automation permission. Show **Selected** only when macOS confirms Glimlow. With no saved choice, offer **Choose Saver**. Test the window in light and dark appearances with a long saver name.
+
 ## Choose the delivery path
 
 - Documentation alone runs policy and secret checks. Website-only changes, including accompanying docs, deploy automatically after checks pass on `main`. Leave `VERSION` alone and do not tag either case. Verify website deployments with the procedure below.

@@ -63,7 +63,7 @@ inline void start(HWND dlg,update::Offer offer={}){
 }
 inline void finish(HWND dlg,LPARAM param){
     std::unique_ptr<Result> result(reinterpret_cast<Result*>(param));
-    SetDlgItemTextW(dlg,104,L"Check for updates");EnableWindow(GetDlgItem(dlg,104),TRUE);
+    SetDlgItemTextW(dlg,104,L"Check for Updates...");EnableWindow(GetDlgItem(dlg,104),TRUE);
     if(result->missing) MessageBoxW(dlg,L"The latest release does not include an update catalog yet.",L"Glimlow",MB_OK);
     else if(result->error) MessageBoxW(dlg,L"Cannot download or verify the update. Your installation is unchanged.",L"Glimlow",MB_OK);
     else if(!result->msi.empty()){

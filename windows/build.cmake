@@ -36,3 +36,8 @@ add_test(NAME verify COMMAND FractalLab verify)
 add_executable(PreviewCheck tests/preview.cpp)
 add_dependencies(PreviewCheck Glimlow)
 add_test(NAME preview COMMAND PreviewCheck "$<TARGET_FILE_DIR:Glimlow>/Glimlow.scr")
+
+add_executable(SettingsWindowCheck windows/settings_check.cpp "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
+target_compile_options(SettingsWindowCheck PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/UNDEBUG>")
+target_link_libraries(SettingsWindowCheck PRIVATE winhttp bcrypt ole32 advapi32 user32 gdi32 shell32 uuid)
+add_test(NAME settings-window COMMAND SettingsWindowCheck)

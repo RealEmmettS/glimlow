@@ -28,15 +28,31 @@ BEGIN
     END
 END
 
-201 DIALOGEX 0, 0, 330, 105
-STYLE DS_MODALFRAME | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Glimlow @PROJECT_VERSION@ Settings"
+201 DIALOGEX 0, 0, 276, 182
+STYLE DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Glimlow Settings"
 FONT 9, "Segoe UI"
 BEGIN
-  LTEXT "Activate Glimlow as your Windows screen saver. Restore Previous Saver returns to your earlier choice and keeps Glimlow installed.", -1, 12, 10, 306, 30
-  PUSHBUTTON "Activate Glimlow", 101, 12, 46, 92, 19
-  PUSHBUTTON "Configure Timer...", 102, 110, 46, 92, 19
-  PUSHBUTTON "Restore Previous Saver", 103, 208, 46, 110, 19
-  PUSHBUTTON "Check for updates", 104, 12, 77, 112, 18
-  DEFPUSHBUTTON "Close", IDCANCEL, 242, 77, 76, 18
+  CONTROL "", 110, "Static", SS_OWNERDRAW, 13, 10, 29, 27
+  LTEXT "Glimlow", 111, 49, 9, 110, 16
+  LTEXT "Version @PROJECT_VERSION@", 112, 49, 26, 110, 11
+  PUSHBUTTON "Check for Updates...", 104, 165, 15, 98, 18
+  LTEXT "Screen Saver", 113, 13, 48, 250, 11
+
+  CONTROL "", 120, "Static", SS_OWNERDRAW, 22, 72, 18, 17
+  LTEXT "Default screen saver", 121, 48, 69, 107, 11
+  LTEXT "", 122, 48, 81, 107, 11, SS_ENDELLIPSIS | SS_NOPREFIX
+  PUSHBUTTON "Activate Glimlow", 101, 156, 71, 98, 18
+  CONTROL "", 123, "Static", SS_OWNERDRAW, 209, 76, 9, 8
+  RTEXT "Selected", 124, 219, 75, 35, 11
+
+  CONTROL "", 130, "Static", SS_OWNERDRAW, 22, 108, 18, 17
+  LTEXT "Start after", 131, 48, 105, 107, 11
+  LTEXT "", 132, 48, 117, 107, 11
+  PUSHBUTTON "Configure Timer...", 102, 156, 107, 98, 18
+
+  CONTROL "", 140, "Static", SS_OWNERDRAW, 22, 144, 18, 17
+  LTEXT "Previous saver", 141, 48, 141, 107, 11
+  LTEXT "", 142, 48, 153, 107, 11, SS_ENDELLIPSIS | SS_NOPREFIX
+  PUSHBUTTON "Restore Previous Saver", 103, 156, 143, 98, 18
 END

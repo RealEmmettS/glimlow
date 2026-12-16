@@ -4,6 +4,7 @@
 #import <IOKit/ps/IOPSKeys.h>
 #include <cstdio>
 void showPreferences();
+void checkForUpdates();
 static bool onAC() {
     CFTypeRef info=IOPSCopyPowerSourcesInfo();
     if(!info) return false;
@@ -94,6 +95,7 @@ static bool onAC() {
 }
 -(void)next:(id)sender {[self select:((GLCanvas*)_main.contentView)->journey.next(_elapsed)];}
 -(void)choose:(NSMenuItem*)item {[self select:sf::choiceForKey('0'+(int)item.tag)];}
+-(void)updateApp:(id)sender {checkForUpdates();}
 -(void)preferences:(id)sender {
     if(_full) [self toggle:nil];
     showPreferences();
@@ -159,6 +161,7 @@ static bool onAC() {
     NSMenu *app=[[NSMenu alloc] initWithTitle:@"Glimlow"];
     [bar addItem:[NSMenuItem new]];bar.itemArray.lastObject.submenu=app;
     [app addItemWithTitle:@"About Glimlow" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+    [app addItemWithTitle:@"Check for Updates…" action:@selector(updateApp:) keyEquivalent:@""].target=self;
     [app addItemWithTitle:@"Screen Saver Settings…" action:@selector(preferences:) keyEquivalent:@","].target=self;
     [app addItem:[NSMenuItem separatorItem]];
     [app addItemWithTitle:@"Hide Glimlow" action:@selector(hide:) keyEquivalent:@"h"];

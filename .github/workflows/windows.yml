@@ -10,6 +10,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - name: Compile and check the app, shaders and MSI
         run: .\build.ps1 -Package
+      - run: python tests/visual.py
       - name: Install, upgrade, repair and uninstall
         run: .\tests\installer.ps1
       - name: Retain tested binaries

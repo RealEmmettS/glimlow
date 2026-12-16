@@ -18,6 +18,7 @@ struct Surface {
 };
 GtkApplication *app;
 std::vector<std::unique_ptr<Surface>> panels;
+bool capture=false;
 bool full=false,saver=false,watch=false,smoke=false,failed=false,ac=false,locked=false;
 unsigned minutes=0,inhibit=0,draws=0;
 double elapsed=0,prev=0,idle=0;
@@ -54,6 +55,20 @@ gboolean draw(GtkGLArea *area,GdkGLContext*,gpointer data){
     if(!full) f.ui={float(w),float(h),p.hover?1.f:0.f,1};
     int scale=gtk_widget_get_scale_factor(GTK_WIDGET(area));
     try {
+        if(capture){
+            for(int i=0;i<sf::count;i++){
+                auto frame=sf::frame(40,0,16.f/9);
+                sf::Weights weights{};weights[i]=1;sf::setWeights(frame,weights);
+                p.gl.draw(192,108,frame);
+                glBindFramebuffer(GL_READ_FRAMEBUFFER,p.gl.framebuffer);
+                std::vector<char> rgba(192*108*4);
+                glReadPixels(0,0,192,108,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
+                std::ofstream out("style"+std::to_string(i+1)+".rgba",std::ios::binary);
+                for(int row=107;row>=0;row--)out.write(rgba.data()+row*192*4,192*4);
+                glBindFramebuffer(GL_READ_FRAMEBUFFER,0);
+            }
+            quit();return TRUE;
+        }
         p.gl.draw(w*scale,h*scale,f);draws++;
         if(smoke && glGetError()!=GL_NO_ERROR) throw std::runtime_error("OpenGL validation error");
     } catch(const std::exception& e) {
@@ -172,16 +187,18 @@ void activate(GtkApplication*,gpointer){
             if(locked){power(false);if(watch)dismiss();}
         },nullptr,nullptr);
     if(watch){
+        static guint timer=0;
         g_application_hold(G_APPLICATION(app));
         if(!watchIdle(minutes*60,[](bool inactive){
-            if(inactive && !locked){full=true;idle=now();layout();}
+            if(timer){g_source_remove(timer);timer=0;}
+            if(inactive && !locked){full=true;prev=idle=now();layout();timer=g_timeout_add(33,tick,nullptr);}
             else dismiss();
         })){failed=true;quit();return;}
     } else {full=saver;layout();}
     g_signal_connect(gdk_display_get_monitors(gdk_display_get_default()),"items-changed",
         G_CALLBACK(+[](GListModel*,guint,guint,guint,gpointer){if(full)layout();}),nullptr);
     g_timeout_add_seconds(2,[](gpointer)->gboolean{ac=externalPower();return G_SOURCE_CONTINUE;},nullptr);
-    g_timeout_add(33,tick,nullptr);
+    if(!watch) g_timeout_add(33,tick,nullptr);
     if(smoke) g_timeout_add(300,[](gpointer)->gboolean{
         static int step=0;
         if(step==0 || step==6)toggle();
@@ -196,6 +213,7 @@ int main(int argc,char **argv){
     if(arg=="--version"){puts(GLIMLOW_VERSION);return 0;}
     if(arg=="--root" || arg=="-root")return xscreen(getenv("XSCREENSAVER_WINDOW"));
     if(arg=="--window-id" && argc==3)return xscreen(argv[2]);
+    capture=arg=="--check-art";
     smoke=arg=="--smoke-test";watch=arg=="--idle-watch" && argc==3;saver=arg=="--saver" || watch;
     if(watch){minutes=atoi(argv[2]);if(minutes<1 || minutes>180)return 2;}
     app=gtk_application_new(watch?"com.realemmetts.glimlow.Idle":"com.realemmetts.glimlow",

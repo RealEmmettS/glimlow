@@ -1,5 +1,7 @@
 #pragma once
 #include <string>
+#include <objbase.h>
+#include "update.h"
 namespace sf {
 constexpr auto desktopKey=L"Control Panel\\Desktop";
 constexpr auto prefsKey=L"Software\\Glimlow";
@@ -12,12 +14,15 @@ inline std::wstring value(LPCWSTR key,LPCWSTR name) {
 inline bool store(LPCWSTR key,LPCWSTR name,const std::wstring& s) {
     return RegSetKeyValueW(HKEY_CURRENT_USER,key,name,REG_SZ,s.c_str(),DWORD((s.size()+1)*sizeof(wchar_t)))==ERROR_SUCCESS;
 }
-inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM) {
+inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
     if(msg==WM_INITDIALOG) return TRUE;
+    if(msg==winupdate::done){winupdate::finish(dlg,param);return TRUE;}
+    if(!IsWindowEnabled(GetDlgItem(dlg,104)) && (msg==WM_CLOSE || msg==WM_COMMAND))return TRUE;
     if(msg==WM_CLOSE){EndDialog(dlg,0);return TRUE;}
     if(msg!=WM_COMMAND) return FALSE;
     int id=LOWORD(w);
     if(id==IDCANCEL || id==IDOK){EndDialog(dlg,0);return TRUE;}
+    if(id==104){winupdate::start(dlg);return TRUE;}
     if(id==102) {
         ShellExecuteW(dlg,L"open",L"control.exe",L"desk.cpl,,@screensaver",nullptr,SW_SHOW);
         return TRUE;

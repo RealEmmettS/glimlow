@@ -15,7 +15,7 @@ jobs:
       - name: Native build prerequisites
         run: |
           apt-get update -qq
-          apt-get install --no-install-recommends -y -qq build-essential cmake python3 pkg-config libgtk-4-dev libepoxy-dev libxss-dev wayland-protocols libwayland-dev libgl1-mesa-dri libgl1 libegl1 xvfb xauth dbus-x11 weston rpm squashfs-tools curl ca-certificates
+          apt-get install --no-install-recommends -y -qq build-essential cmake python3 pkg-config libgtk-4-dev libcurl4-openssl-dev libepoxy-dev libxss-dev wayland-protocols libwayland-dev libgl1-mesa-dri libgl1 libegl1 xvfb xauth dbus-x11 weston rpm squashfs-tools curl ca-certificates
       - run: |
           cmake -S . -B build-linux -DCMAKE_BUILD_TYPE=Release
           cmake --build build-linux --parallel 3
@@ -26,6 +26,8 @@ jobs:
           export XDG_RUNTIME_DIR=$(mktemp -d) LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=gl
           dpkg -i dist/*.deb
           dbus-run-session -- xvfb-run -a glimlow --smoke-test
+          dbus-run-session -- xvfb-run -a glimlow --check-art
+          python3 tests/visual.py
           weston --backend=headless-backend.so --socket=wayland-0 --idle-time=0 >weston.log 2>&1 &
           for n in {1..30}; do test -S "$XDG_RUNTIME_DIR/wayland-0" && break; sleep .2; done
           GDK_BACKEND=wayland dbus-run-session -- glimlow --smoke-test

@@ -6,7 +6,7 @@ void main() {
   gl_Position = vec4(coord * 2. - 1., 0., 1.);
 }`;
 
-async function renderer(canvas) {
+export async function renderer(canvas) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' });
   if (!gl) return null;
   const response = await fetch('field.frag');

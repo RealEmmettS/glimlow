@@ -44,14 +44,16 @@ static void selectSaver(BOOL enable) {
     explain(enable?@"Glimlow is selected. Check “Start Screen Saver when inactive” in Lock Screen to choose when it starts.":@"Your previous screen saver is selected again.",enable);
 }
 
+void checkForUpdates();
 void showPreferences() {
     NSAlert *panel=[NSAlert new];
     panel.messageText=@"Screen Saver";
     panel.informativeText=@"Choose Glimlow for automatic playback, set the idle time in Lock Screen, or restore your previous screen saver. This keeps Glimlow installed.";
-    for(NSString *name in @[@"Use Glimlow",@"Configure Timer…",@"Restore Previous",@"Cancel"]) [panel addButtonWithTitle:name];
+    for(NSString *name in @[@"Use Glimlow",@"Configure Timer…",@"Restore Previous",@"Check for Updates…",@"Cancel"]) [panel addButtonWithTitle:name];
     switch([panel runModal]-NSAlertFirstButtonReturn) {
         case 0: selectSaver(YES); break;
         case 1: settings(YES); break;
         case 2: selectSaver(NO); break;
+        case 3: checkForUpdates(); break;
     }
 }

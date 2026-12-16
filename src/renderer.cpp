@@ -10,11 +10,16 @@
 #include <cstring>
 
 namespace sf {
-Renderer::Renderer() {
+Renderer::Renderer(bool software) {
     check(CreateDXGIFactory1(IID_PPV_ARGS(&factory)),"Cannot initialize DXGI");
     ComPtr<IDXGIFactory6> modern;
     factory.As(&modern);
-    for (UINT i=0;;++i) {
+    if(software) {
+        check(D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_WARP,nullptr,0,nullptr,0,D3D11_SDK_VERSION,
+                                &device,nullptr,&ctx),"Cannot create WARP test device");
+        name=L"WARP";
+    }
+    for (UINT i=0;!software;++i) {
         ComPtr<IDXGIAdapter1> a;
         HRESULT hr = modern ? modern->EnumAdapterByGpuPreference(i,DXGI_GPU_PREFERENCE_MINIMUM_POWER,IID_PPV_ARGS(&a))
                             : factory->EnumAdapters1(i,&a);
@@ -33,9 +38,9 @@ Renderer::Renderer() {
     check(device->CreatePixelShader(SilkCode,sizeof SilkCode,nullptr,&pixel[0]),"Cannot load Silk");
     check(device->CreatePixelShader(PrismCode,sizeof PrismCode,nullptr,&pixel[1]),"Cannot load Prism");
     check(device->CreatePixelShader(AbyssCode,sizeof AbyssCode,nullptr,&pixel[2]),"Cannot load Abyss");
-    check(device->CreatePixelShader(BloomCode,sizeof BloomCode,nullptr,&pixel[3]),"Cannot load Silk to Prism");
-    check(device->CreatePixelShader(EmberCode,sizeof EmberCode,nullptr,&pixel[4]),"Cannot load Prism to Abyss");
-    check(device->CreatePixelShader(EchoCode,sizeof EchoCode,nullptr,&pixel[5]),"Cannot load Abyss to Silk");
+    check(device->CreatePixelShader(BloomCode,sizeof BloomCode,nullptr,&pixel[3]),"Cannot load Bloom");
+    check(device->CreatePixelShader(EmberCode,sizeof EmberCode,nullptr,&pixel[4]),"Cannot load Ember");
+    check(device->CreatePixelShader(EchoCode,sizeof EchoCode,nullptr,&pixel[5]),"Cannot load Echo");
     check(device->CreatePixelShader(MixedCode,sizeof MixedCode,nullptr,&pixel[6]),"Cannot load transition shader");
     D3D11_BUFFER_DESC desc{};
     desc.ByteWidth=sizeof(Frame);

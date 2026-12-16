@@ -2,6 +2,7 @@
 #include "options.h"
 #include "journey.h"
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <vector>
 #include <chrono>
@@ -130,7 +131,7 @@ void benchmark(Renderer& r) {
 int main(int argc,char** argv) try {
     if(argc==2 && std::string(argv[1])=="verify") {verify();return 0;}
     if(argc<2) throw std::runtime_error("Expected verify, capture, bench or soak");
-    Renderer r;
+    Renderer r(std::getenv("GLIMLOW_TEST_WARP")!=nullptr);
     std::wcerr<<r.name<<std::endl;
     std::string cmd=argv[1];
     if(cmd=="bench") { benchmark(r);return 0; }

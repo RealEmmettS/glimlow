@@ -3,3 +3,6 @@
 /.tools/
 /.vs/
 *.user
+__pycache__/
+*.pyc
+/style*.rgba

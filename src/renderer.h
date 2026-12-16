@@ -25,7 +25,7 @@ public:
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> ctx;
     std::wstring name;
-    Renderer();
+    explicit Renderer(bool software=false);
     void draw(ID3D11RenderTargetView* target, Size size, const Frame& data, Art art);
 };
 

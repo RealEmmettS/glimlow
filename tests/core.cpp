@@ -1,4 +1,5 @@
 #include "journey.h"
+#include "update.h"
 #include <cassert>
 #include <numeric>
 #include <cstdio>
@@ -13,6 +14,17 @@ int main() {
     assert(q.scale<1);
     for(int n=0;n<550;n++) q.sample(2);
     assert(q.scale==1);
+    std::string sha(64,'a');
+    auto list="2.0.10 mac.pkg 2.0.10 "+sha+"\n2.0.10 win.msi 2.0.2 "+sha+"\n";
+    assert(update::check(list,"mac.pkg","2.0.9").newer);
+    assert(!update::check(list,"win.msi","2.0.2").newer);
+    assert(!update::check(list,"mac.pkg","2.1.0").newer);
+    for(auto bad:{list+list,std::string(""),"2.0.x mac.pkg 2.0.0 "+sha,"2.0.0 mac.pkg 2.0.1 "+sha,
+                  std::string("2.0.0 mac.pkg 2.0.0 bad"),"../1.0.0 mac.pkg 1.0.0 "+sha}){
+        bool caught=false;
+        try{update::check(bad,"mac.pkg","1.0.0");}catch(const std::runtime_error&){caught=true;}
+        assert(caught);
+    }
     Journey a,b;
     for(int n=0;n<2000;n++) {
         double t=n*.17;

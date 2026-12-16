@@ -26,7 +26,7 @@ target_include_directories(fractal PUBLIC src PRIVATE "${CMAKE_CURRENT_BINARY_DI
 target_link_libraries(fractal PUBLIC d3d11 dxgi)
 configure_file(src/app.rc "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
 add_executable(Glimlow WIN32 src/main.cpp "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
-target_link_libraries(Glimlow PRIVATE fractal advapi32 wtsapi32 user32 gdi32 shell32 uuid)
+target_link_libraries(Glimlow PRIVATE fractal winhttp bcrypt ole32 advapi32 wtsapi32 user32 gdi32 shell32 uuid)
 add_custom_command(TARGET Glimlow POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:Glimlow>" "$<TARGET_FILE_DIR:Glimlow>/Glimlow.scr")
 add_executable(FractalLab tests/lab.cpp)

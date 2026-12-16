@@ -381,7 +381,7 @@ noscript { position: absolute; bottom: 10px; }
 }
 .chooser select:focus-visible { outline: 2px solid var(--peach); }
 #downloads { width: 29rem; }
-#downloads h2 { padding-right: 1rem; }
+#downloads h2 { padding-right: 3.2rem; font-size: clamp(1.4rem, 5vw, 1.9rem); text-wrap: balance; }
 #choice { overflow-wrap: anywhere; }
 #downloads .text-action { display: flex; margin-top: .65rem; }
 .styles { flex-wrap: wrap; gap: .25em 1.25em; }

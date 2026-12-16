@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - run: script/build-macos.sh && script/package-macos.sh
       - run: |
+          python3 tests/visual.py
           sudo installer -pkg dist/Glimlow-macOS-universal.pkg -target /
           codesign --verify --strict /Applications/Glimlow.app
           build-mac/SaverCheck "/Library/Screen Savers/Glimlow.saver" || test "$?" = 77

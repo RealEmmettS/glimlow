@@ -118,6 +118,7 @@ bool watchIdle(unsigned seconds,void (*changed)(bool)){
     },nullptr);
     return true;
 }
+void checkUpdates(GtkWidget*,gpointer);
 void showSettings(GtkWindow *parent){
     GtkWidget *dlg=gtk_dialog_new_with_buttons("Glimlow Screen Saver",parent,GTK_DIALOG_MODAL,
         "Cancel",GTK_RESPONSE_CANCEL,"Remove Automatic Start",2,"Use Glimlow",1,nullptr);
@@ -132,6 +133,9 @@ void showSettings(GtkWindow *parent){
     int delay=split==std::string::npos?10:atoi(config.c_str()+split+13);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(spin),delay);gtk_box_append(box,spin);
     gtk_box_append(box,gtk_label_new("Your desktop still controls locking and display sleep."));
+    auto update=gtk_button_new_with_label("Check for Updates");
+    g_signal_connect(update,"clicked",G_CALLBACK(checkUpdates),dlg);
+    gtk_box_append(box,update);
     g_signal_connect(dlg,"response",G_CALLBACK(change),spin);
     gtk_window_present(GTK_WINDOW(dlg));
 }

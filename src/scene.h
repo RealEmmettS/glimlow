@@ -3,13 +3,26 @@
 #include <cmath>
 #include <numbers>
 #include <array>
-#include <random>
+#include <string_view>
 
 namespace sf {
-enum class Art { Silk, Prism, Abyss, SilkPrism, PrismAbyss, AbyssSilk, Mixed, Evolve };
+enum class Art {
+#define PRESET(name) name,
+#include "presets.def"
+#undef PRESET
+    Mixed, Evolve
+};
+constexpr int count=int(Art::Mixed);
+constexpr std::string_view names[]={
+#define PRESET(name) #name,
+#include "presets.def"
+#undef PRESET
+};
+static_assert(count==6 && std::size(names)==count);
+using Weights=std::array<float,count>;
 struct Vec4 { float x,y,z,w; };
 struct Frame {
-    Vec4 view, camera, waves, flow, tint, accents, ui, mix;
+    Vec4 view, camera, waves, flow, tint, accents, ui, mix, extra;
 };
 
 inline double ease(double f) {
@@ -22,16 +35,15 @@ inline float brightness(bool full, double idleSeconds) {
 inline bool stayAwake(bool full, bool active, bool ac) {
     return full && active && ac;
 }
-struct Phase { Art art; float amount; };
+struct Phase { int index; float amount; };
 inline Phase phase(double seconds, int screen) {
     // Each interval is six minutes of variation and three minutes of morphing.
     // A small long-period modulation changes the dwell without reversing time.
     double shifted=seconds+screen*471.23+37*std::sin(2*std::numbers::pi*std::fmod(seconds,2593.7)/2593.7);
-    double point=std::fmod(shifted,1620.);
+    double point=std::fmod(shifted,540.*count);
     int style=int(point/540);
     double u=(point-style*540-360)/180;
-    if(u<=0) return {Art(style),0};
-    return {Art(style+3),float(ease(u))};
+    return {style,float(ease(u))};
 }
 inline Frame frame(double seconds, int screen, float aspect, float light = 1) {
     // Keep the clocks in double precision and wrap each independently before conversion.
@@ -52,7 +64,7 @@ inline Frame frame(double seconds, int screen, float aspect, float light = 1) {
         {float(std::cos(bend)),float(std::sin(bend)),float(std::cos(turn)),float(std::sin(turn))},
         {.5f+.5f*wave(228.76,-1.05),.5f+.5f*wave(308.19,.8),.5f+.5f*wave(412.23),wave(75.71)},
         {wave(189.32,1.6),wave(117.87,3.2),wave(368.15,2.5),wave(78.39,.8)},
-        {},{}
+        {},{},{}
     };
 }
 // Limit total shading cost at high DPI while preserving the physical aspect ratio.

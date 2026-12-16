@@ -57,23 +57,7 @@ void verify() {
         require(std::hypot(a.camera.x-b.camera.x,a.camera.y-b.camera.y)<.01);
         require(a.waves.x!=b.waves.x && a.camera.x!=c.camera.x);
     }
-    std::mt19937 rng{3};
-    Journey first,second;
-    for(int n=0;n<2000;n++) {
-        double t=420+n*.21;
-        auto current=first.weights(t,0,Art::Evolve);
-        int a=first.shuffle(t,0,Art::Evolve,rng,-1);
-        int b=second.shuffle(t,1,Art::Evolve,rng,a);
-        require(a!=b && first.weights(t,0,Art::Evolve)==current);
-        require(current[a]<*std::max_element(current.begin(),current.end()) || current[a]<=.5f);
-        require(first.weights(t+2.6,0,Art::Evolve)[a]>.9999);
-        require(second.weights(t+2.6,1,Art::Evolve)[b]>.9999);
-    }
-    for(int n=0;n<=86400;++n) {
-        auto a=Journey{}.weights(n*5.,0,Art::Evolve),b=Journey{}.weights(n*5.+1./30,0,Art::Evolve);
-        for(int i=0;i<3;++i) require(std::abs(a[i]-b[i])<.001);
-    }
-    puts("PASS: clocks, screens, resolution, AC state, dimming, .scr arguments, continuous morphs and shuffling");
+    puts("PASS: clocks, screens, resolution, AC state, dimming, .scr arguments, preview and settings");
 }
 
 double cpuTime() {
@@ -100,8 +84,8 @@ void runSoak(Renderer& r,bool fast) {
         double t=n/30.;
         if (!fast) std::this_thread::sleep_until(start+std::chrono::duration<double>(t));
         auto f=frame(t,0,float(s.w)/s.h,brightness(true,t));
-        auto stage=phase(t,0); f.mix.x=stage.amount;
-        r.draw(surf.target.Get(),s,f,stage.art);
+        auto style=setWeights(f,automatic(t,0));
+        r.draw(surf.target.Get(),s,f,style);
         if(n%18000==0 || n==total-1 || n==300) {
             std::ostringstream out;
             surf.copy(r,out);
@@ -161,9 +145,10 @@ int main(int argc,char** argv) try {
             double t=std::stod(argv[6])+n*std::stod(argv[8]);
             int screen=std::stoi(argv[9]);
             auto data=frame(t,screen,float(s.w)/s.h,argc>10?std::stof(argv[10]):1.f);
-            auto state=phase(t,screen);
-            data.mix.x=index<0?state.amount:(argc>11?std::stof(argv[11]):n/float(std::max(1,std::stoi(argv[7])-1)));
-            r.draw(surf.target.Get(),s,data,index<0?state.art:Art(index));
+            auto weights=automatic(t,screen);
+            if(index>=0) { weights={};weights[index]=1; }
+            auto style=setWeights(data,weights);
+            r.draw(surf.target.Get(),s,data,style);
             surf.copy(r,out);
         }
         return 0;

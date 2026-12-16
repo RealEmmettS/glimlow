@@ -4,6 +4,7 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows'
     throw 'Run this test in the hosted Windows workflow.'
 }
 Set-Location (Split-Path $PSScriptRoot -Parent)
+$version = (Get-Content VERSION -Raw).Trim()
 $release = (Resolve-Path 'dist\Glimlow-x64.msi').Path
 $app = Join-Path $env:ProgramFiles 'Glimlow\Glimlow.exe'
 $saver = Join-Path $env:SystemRoot 'System32\ScreenFractal.scr'
@@ -22,7 +23,7 @@ function Invoke-MsiCheck($Action,$Package,$Stage) {
 function Assert-Payload {
     foreach ($path in @($app,$saver)) {
         $info = (Get-Item -LiteralPath $path).VersionInfo
-        if ($info.ProductName -ne 'Glimlow' -or $info.FileDescription -ne 'Glimlow' -or $info.FileVersion -ne '1.1.0.0') {
+        if ($info.ProductName -ne 'Glimlow' -or $info.FileDescription -ne 'Glimlow' -or $info.FileVersion -ne "$version.0") {
             throw "Wrong product metadata at $path"
         }
         if ((Get-FileHash $path).Hash -ne (Get-FileHash 'dist\Glimlow.exe').Hash) { throw "Unexpected payload $path" }
@@ -31,7 +32,7 @@ function Assert-Payload {
     if (!(Test-Path $link)) {throw 'Missing Start menu shortcut'}
     $items = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
         Where-Object { $_.DisplayName -in @('Glimlow','Screen Fractal') })
-    if ($items.Count -ne 1 -or $items[0].DisplayName -ne 'Glimlow' -or $items[0].DisplayVersion -ne '1.1.0') {throw 'Unexpected installed version'}
+    if ($items.Count -ne 1 -or $items[0].DisplayName -ne 'Glimlow' -or $items[0].DisplayVersion -ne $version) {throw 'Unexpected installed version'}
 }
 function Assert-Clean {
     foreach ($path in @($app,$saver,$link,$oldApp,$oldLink)) {if (Test-Path -LiteralPath $path) {throw "Unexpected file $path"}}

@@ -14,5 +14,6 @@ Invoke-Checked $cmake @('-S','.','-B','build','-A','x64')
 Invoke-Checked $cmake @('--build','build','--config','Release','--target',$Target,'--parallel')
 if ($Package) {
     Invoke-Checked '.\build\Release\FractalLab.exe' @('verify')
+    Invoke-Checked "$([IO.Path]::GetDirectoryName($cmake))\ctest.exe" @("--test-dir","build","-C","Release","--output-on-failure")
     & "$PSScriptRoot\installer\package.ps1" -WixBin $WixBin
 }

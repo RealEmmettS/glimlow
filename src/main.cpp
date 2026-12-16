@@ -4,6 +4,7 @@
 #include <shellapi.h>
 #include <wtsapi32.h>
 #include <chrono>
+#include "../windows/settings.h"
 #include <memory>
 #include <vector>
 
@@ -45,16 +46,14 @@ class App {
     std::unique_ptr<Renderer> gpu;
     std::unique_ptr<Timing> timing;
     Art art=Art::Evolve;
-    std::mt19937 random{static_cast<unsigned>(Clock::now().time_since_epoch().count())};
+
     RECT restored{};
     HPOWERNOTIFY supply=nullptr, panel=nullptr;
     bool full=false,hover=false,pressed=false,locked=false,screenOff=false,minimized=false;
     bool ac=onAC(),holding=false,running=true,awake=true,layoutPending=false;
     POINT lastMouse{};
     Clock::time_point idleStart=Clock::now();
-    float quality=1;
-    double gpuMs=0;
-    int slow=0,fast=0;
+    Quality quality;
     double elapsed=0;
     bool preview() const {return options.mode==Mode::Preview;}
     bool saver() const {return options.mode==Mode::Saver;}
@@ -105,6 +104,7 @@ class App {
             for(size_t n=1;n<rects.size();n++) {
                 auto hwnd=createWindow(rects[n],false);
                 displays.emplace_back(hwnd);
+                displays.back().journey.target=art;
                 ShowWindow(hwnd,SW_SHOWNOACTIVATE);
             }
         } else {
@@ -112,7 +112,7 @@ class App {
                 restored=windowBounds(MonitorFromPoint({},MONITOR_DEFAULTTOPRIMARY));
             position(mainWindow,restored);
         }
-        quality=1;slow=fast=0;gpuMs=0;
+        quality={};
         power();
     }
     void exchange() {
@@ -250,14 +250,13 @@ class App {
             if(options.mode!=Mode::App || (l&(1L<<30))) return 0;
             if(w==VK_F11 || (w==VK_ESCAPE && full) || (w==VK_RETURN && !full))
                 PostMessage(mainWindow,toggle,0,0);
-            if(w=='F') {
-                int screen=0,prior=-1;
-                for(auto& d:displays) prior=d.journey.shuffle(elapsed,screen++,art,random,prior);
-                art=Art::Evolve;
-            } else if(w>='0' && w<='3') {
-                for(auto& d:displays) d.journey={};
-                art=w=='0'?Art::Evolve:Art(w-'1');
-                slow=fast=0;gpuMs=0;
+            if(w=='C') {
+                if(full) exchange();
+                preferences(mainWindow);
+            } else if(w=='F' || presetKey(int(w))) {
+                art=w=='F'?displays.front().journey.next(elapsed):choiceForKey(int(w));
+                int screen=0;
+                for(auto& d:displays) d.journey.select(elapsed,screen++,art);
             }
             return 0;
         }
@@ -269,17 +268,6 @@ class App {
         auto self=reinterpret_cast<App*>(GetWindowLongPtr(hwnd,GWLP_USERDATA));
         return self?self->message(hwnd,msg,w,l):DefWindowProc(hwnd,msg,w,l);
     }
-    void adapt(double t) {
-        if(t<=0) return;
-        gpuMs=gpuMs?gpuMs*.94+t*.06:t;
-        slow=gpuMs>8?slow+1:0;
-        fast=gpuMs<3.8?fast+1:0;
-        if(slow>=60 && quality>.36f) {
-            quality=std::max(.36f,quality*.82f);slow=0;
-        } else if(fast>=450 && quality<1) {
-            quality=std::min(1.f,quality/.82f);fast=0;
-        }
-    }
     void render(Clock::time_point now) {
         if(!gpu) {
             gpu=std::make_unique<Renderer>();
@@ -290,7 +278,7 @@ class App {
         for(auto& d:displays) {
             RECT b{}; GetClientRect(d.hwnd,&b);
             if(b.right<=0 || b.bottom<=0) return;
-            d.prepare(*gpu,resolution(b.right,b.bottom,quality));
+            d.prepare(*gpu,resolution(b.right,b.bottom,quality.scale));
         }
         float light=brightness(full,Seconds(now-idleStart).count());
         timing->begin(*gpu);
@@ -298,7 +286,7 @@ class App {
         for(auto& d:displays) {
             RECT b{}; GetClientRect(d.hwnd,&b);
             Frame data=frame(elapsed,n,float(b.right)/std::max(1L,b.bottom),light);
-            auto style=d.journey.apply(data,elapsed,n,art);
+            auto style=d.journey.prepare(data,elapsed,n);
             ++n;
             if(!full && !preview()) {
                 float dpi=dpiScale(d.hwnd);
@@ -308,7 +296,7 @@ class App {
         }
         timing->end(*gpu);
         for(auto& d:displays) d.present();
-        adapt(timing->result(*gpu));
+        quality.sample(timing->result(*gpu));
     }
 public:
     App(HINSTANCE h,Options o):options(o),instance(h),full(o.mode==Mode::Saver) {}
@@ -397,11 +385,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
     LocalFree(argv);
     if(args.mode==Mode::Invalid) return 1;
     if(args.mode==Mode::Settings) {
-        MessageBox(IsWindow(args.parent)?args.parent:nullptr,
-            L"Glimlow evolves automatically across your displays.\n\n"
-            L"After 20 minutes, the artwork gradually dims. While plugged in, fullscreen keeps the computer and displays awake.\n\n"
-            L"Open the app to shuffle with F or preview styles with 1, 2 and 3. Press 0 to resume automatic motion.",
-            title,MB_OK|MB_ICONINFORMATION);
+        preferences(IsWindow(args.parent)?args.parent:nullptr);
         return 0;
     }
     try {App(instance,args).run();}

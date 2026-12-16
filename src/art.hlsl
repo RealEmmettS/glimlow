@@ -1,4 +1,4 @@
-// Each pixel is a pure function of its location and seven small per-frame vectors.
+// Each pixel is a pure function of its location and nine small per-frame vectors.
 cbuffer Scene : register(b0) {
     float4 view;     // physical aspect ratio, brightness, slow oscillators
     float4 camera;   // rotation and offset
@@ -8,6 +8,7 @@ cbuffer Scene : register(b0) {
     float4 accents;
     float4 ui;       // window size in DIPs, hover and visibility
     float4 morph;
+    float4 extra;
 };
 struct Pixel { float4 pos: SV_Position; float2 uv: TEXCOORD0; };
 Pixel Vertex(uint id: SV_VertexID) {
@@ -58,12 +59,12 @@ float2 stepOrbit(float2 z, float3 w, float2 k) {
     float2 square=float2(z.x*z.x-z.y*z.y,2*z.x*z.y)*min(1,16/max(.0001,r2))+k;
     return inversion*w.x + folded*w.y + square*w.z;
 }
-float4 field(Pixel i,float3 w) {
+float3 field(Pixel i,float3 w) {
     float2 p=plane(i.uv);
     float scale=dot(w,float3(.83+.085*waves.x,.72+.09*waves.y,.56+.135*waves.x));
     float2 z=rotate(p*scale,camera.xy)+lerp(camera.zw,rotate(camera.zw,camera.xy),w.y);
     float2 k=float2(-.791+.009*waves.y,.156+.016*waves.z);
-    float3 c=0;
+    float3 c=float3(0,0,0);
     float body=0,glow=0,weight=1;
     float halo=0,filigree=0,fog=0,deriv=.0015,edge=0,falloff=1;
     float live=1;
@@ -80,13 +81,13 @@ float4 field(Pixel i,float3 w) {
         float grad=max(.0002,fwidth(d));
         float v=abs(d);
         float haze=.028/(.028+v*v);
-        float thread=.012/(.012+v+grad);
+        float filament=.012/(.012+v+grad);
         float glint=.003/(.003+abs(v-.045)+grad);
         float side=saturate(.5+1.46*z.x+.52*z.y);
         float3 dye=lerp(lagoon(),iris(),side);
         dye=lerp(dye,honey(),saturate((z.y-.18)*1.8+tint.w*.28));
         float detail=rcp(1+grad*4);
-        float silk=detail*(1.26*thread+.09*haze+.31*glint);
+        float silk=detail*(1.26*filament+.09*haze+.31*glint);
         body+=weight*haze*detail;
         float line1=.009/(v+max(.001,grad)+.009);
         float line2=.004/(abs(d+.059)+max(.001,grad)+.004);
@@ -134,12 +135,86 @@ float4 field(Pixel i,float3 w) {
         depth+=lerp(lagoon(),honey(),saturate(.34+waves.x*.42+halo*.28))*.56*edge;
         c+=w.z*depth;
     }
+    return c;
+}
+
+// Newton iteration for z^4 = a. Trace each approach to the four roots.
+float3 bloom(float2 p) {
+    float2 z=rotate(p*(1.24+.24*waves.w),camera.xy)+camera.zw;
+    float3 c=float3(0,0,0);
+    float weight=1;
+    [unroll] for(int n=0;n<15;n++) {
+        float2 z2=float2(z.x*z.x-z.y*z.y,2*z.x*z.y);
+        float2 z3=float2(dot(z2,float2(z.x,-z.y)),dot(z2,z.yx));
+        float2 inv=rotate(float2(z3.x,-z3.y),flow.zw)/max(.001,dot(z3,z3));
+        z=z*.75+inv*.25;
+        float d=length(z)-(.86+.09*waves.x);
+        float a=abs(z.x*z.y+.19*waves.z);
+        float petal=.016/(.016+abs(d)+fwidth(d));
+        float vein=.006/(.006+abs(a-.33)+fwidth(a));
+        float3 dye=lerp(float3(.35,.11,.95),float3(1,.28,.48),saturate(.5+z.y*.6));
+        c+=weight*(dye*(petal*1.5+.06/(1+60*d*d))+honey()*vein*.84);
+        weight*=.83;
+    }
+    return c;
+}
+// Burning Ship, with a moving cross-section through the folded escape set.
+float3 ember(float2 p) {
+    float2 k=float2(-1.765,-.041)+rotate(p*(.035+.014*waves.z),flow.xy)
+        +float2(.018*waves.x,.006*waves.w);
+    float2 z=float2(0,0);
+    float3 c=float3(0,0,0);
+    float fuel=1;
+    [loop] for(int n=0;n<48;n++) {
+        z=abs(z);
+        z=float2(z.x*z.x-z.y*z.y,2*z.x*z.y)+k;
+        float r=dot(z,z);
+        if(r>16) break;
+        float d=abs(z.y+.04+.018*waves.y);
+        float v=abs(r-.8-.12*waves.z);
+        float3 dye=lerp(float3(.22,.037,.085),float3(1,.33,.035),saturate(d*5));
+        if(n>3) c+=fuel*(dye*(.005/(.005+d)+.09/(1+v*10))
+            +float3(1,.62,.13)*(.00072/(.00072+abs(d-.028))));
+        fuel*=.93;
+    }
+    return c*.67;
+}
+// Phoenix recurrence. A delayed copy of z bends the Julia branches back inward.
+float3 echo(float2 p) {
+    float2 z=rotate(p*(.83+.12*waves.z),camera.xy)+camera.zw;
+    float2 last=float2(0,0);
+    float3 c=float3(0,0,0);
+    float energy=1;
+    [loop] for(int n=0;n<44;n++) {
+        float2 next=float2(z.x*z.x-z.y*z.y,2*z.x*z.y)
+            +float2(.566+.018*waves.x,.014*waves.w)-last*(.484+.035*waves.y);
+        last=z;
+        z=next;
+        float r=dot(z,z);
+        if(r>9) break;
+        float arc=abs(length(z-float2(.28,.1*waves.w))-.54);
+        float d=abs(dot(z,flow.zw)-.18);
+        float3 dye=lerp(float3(.02,.48,.57),float3(.56,.98,.62),saturate(.45+z.y));
+        c+=energy*(dye*(.010/(.010+arc))+.48*iris()*(.008/(.008+d)));
+        energy*=.897;
+    }
+    return c;
+}
+float4 compose(Pixel i,float3 base,float3 more) {
+    float2 p=plane(i.uv);
+    float amount=base.x+base.y+base.z;
+    float3 c=float3(0,0,0);
+    if(amount>0) c=field(i,base/max(.000001,amount))*amount;
+    if(more.x>0) c+=bloom(p)*more.x;
+    if(more.y>0) c+=ember(p)*more.y;
+    if(more.z>0) c+=echo(p)*more.z;
     return presentArt(i,c);
 }
-float4 Silk(Pixel i): SV_Target {return field(i,float3(1,0,0));}
-float4 Prism(Pixel i): SV_Target {return field(i,float3(0,1,0));}
-float4 Abyss(Pixel i): SV_Target {return field(i,float3(0,0,1));}
-float4 SilkPrism(Pixel i): SV_Target {return field(i,float3(1-morph.x,morph.x,0));}
-float4 PrismAbyss(Pixel i): SV_Target {return field(i,float3(0,1-morph.x,morph.x));}
-float4 AbyssSilk(Pixel i): SV_Target {return field(i,float3(morph.x,0,1-morph.x));}
-float4 Mixed(Pixel i): SV_Target {return field(i,morph.xyz);}
+// Native entry points
+float4 Silk(Pixel i): SV_Target {return presentArt(i,field(i,float3(1,0,0)));}
+float4 Prism(Pixel i): SV_Target {return presentArt(i,field(i,float3(0,1,0)));}
+float4 Abyss(Pixel i): SV_Target {return presentArt(i,field(i,float3(0,0,1)));}
+float4 Bloom(Pixel i): SV_Target {return presentArt(i,bloom(plane(i.uv)));}
+float4 Ember(Pixel i): SV_Target {return presentArt(i,ember(plane(i.uv)));}
+float4 Echo(Pixel i): SV_Target {return presentArt(i,echo(plane(i.uv)));}
+float4 Mixed(Pixel i): SV_Target {return compose(i,morph.xyz,extra.xyz);}

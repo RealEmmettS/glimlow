@@ -1,12 +1,12 @@
 #include <windows.h>
-100 ICON "app.ico"
+100 ICON "@CMAKE_CURRENT_SOURCE_DIR@/src/app.ico"
 STRINGTABLE
 BEGIN
     1 "Glimlow"
 END
 1 VERSIONINFO
- FILEVERSION 1,1,0,0
- PRODUCTVERSION 1,1,0,0
+ FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+ PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
  FILEOS VOS_NT_WINDOWS32
  FILETYPE VFT_APP
 BEGIN
@@ -16,8 +16,8 @@ BEGIN
         BEGIN
             VALUE "FileDescription", "Glimlow"
             VALUE "ProductName", "Glimlow"
-            VALUE "FileVersion", "1.1.0.0"
-            VALUE "ProductVersion", "1.1.0.0"
+            VALUE "FileVersion", "@PROJECT_VERSION@.0"
+            VALUE "ProductVersion", "@PROJECT_VERSION@.0"
             VALUE "CompanyName", "Emmett Shaughnessy"
             VALUE "LegalCopyright", "Copyright (c) 2026 Emmett Shaughnessy"
         END
@@ -26,4 +26,16 @@ BEGIN
     BEGIN
         VALUE "Translation", 0x0409, 1200
     END
+END
+
+201 DIALOGEX 0, 0, 282, 105
+STYLE DS_MODALFRAME | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Glimlow Screen Saver"
+FONT 9, "Segoe UI"
+BEGIN
+  LTEXT "Use Glimlow when Windows is idle. Configure the wait time in Windows, or restore your previous screen saver.", -1, 12, 10, 258, 30
+  PUSHBUTTON "Use Glimlow", 101, 12, 46, 76, 19
+  PUSHBUTTON "Configure...", 102, 94, 46, 76, 19
+  PUSHBUTTON "Restore previous", 103, 176, 46, 94, 19
+  DEFPUSHBUTTON "Close", IDCANCEL, 194, 77, 76, 18
 END

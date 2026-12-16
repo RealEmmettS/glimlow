@@ -3,9 +3,9 @@
 #include "Silk.h"
 #include "Prism.h"
 #include "Abyss.h"
-#include "SilkPrism.h"
-#include "PrismAbyss.h"
-#include "AbyssSilk.h"
+#include "Bloom.h"
+#include "Ember.h"
+#include "Echo.h"
 #include "Mixed.h"
 #include <cstring>
 
@@ -33,10 +33,10 @@ Renderer::Renderer() {
     check(device->CreatePixelShader(SilkCode,sizeof SilkCode,nullptr,&pixel[0]),"Cannot load Silk");
     check(device->CreatePixelShader(PrismCode,sizeof PrismCode,nullptr,&pixel[1]),"Cannot load Prism");
     check(device->CreatePixelShader(AbyssCode,sizeof AbyssCode,nullptr,&pixel[2]),"Cannot load Abyss");
-    check(device->CreatePixelShader(SilkPrismCode,sizeof SilkPrismCode,nullptr,&pixel[3]),"Cannot load Silk to Prism");
-    check(device->CreatePixelShader(PrismAbyssCode,sizeof PrismAbyssCode,nullptr,&pixel[4]),"Cannot load Prism to Abyss");
-    check(device->CreatePixelShader(AbyssSilkCode,sizeof AbyssSilkCode,nullptr,&pixel[5]),"Cannot load Abyss to Silk");
-    check(device->CreatePixelShader(MixedCode,sizeof MixedCode,nullptr,&pixel[6]),"Cannot load shuffle shader");
+    check(device->CreatePixelShader(BloomCode,sizeof BloomCode,nullptr,&pixel[3]),"Cannot load Silk to Prism");
+    check(device->CreatePixelShader(EmberCode,sizeof EmberCode,nullptr,&pixel[4]),"Cannot load Prism to Abyss");
+    check(device->CreatePixelShader(EchoCode,sizeof EchoCode,nullptr,&pixel[5]),"Cannot load Abyss to Silk");
+    check(device->CreatePixelShader(MixedCode,sizeof MixedCode,nullptr,&pixel[6]),"Cannot load transition shader");
     D3D11_BUFFER_DESC desc{};
     desc.ByteWidth=sizeof(Frame);
     desc.BindFlags=D3D11_BIND_CONSTANT_BUFFER;

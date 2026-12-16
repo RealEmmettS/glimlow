@@ -1,48 +1,76 @@
 #pragma once
 #include "scene.h"
+
 namespace sf {
-// Each display retains at most one in-flight shuffle. Sample the current equation
-// when interrupted so repeated presses never require a chain of saved frames.
-class Journey {
-    using Weights=std::array<float,3>;
-    static constexpr double duration=2.6;
-    double started=-1,offset=0;
+constexpr double duration=2.6;
+inline Weights automatic(double time,int screen) {
+    auto [index,amount]=phase(time,screen);
+    Weights weights{};
+    weights[index]=1-amount;
+    weights[(index+1)%count]=amount;
+    return weights;
+}
+inline int dominant(const Weights& w) {
+    return int(std::max_element(w.begin(),w.end())-w.begin());
+}
+inline Art setWeights(Frame& f,const Weights& w) {
+    f.mix={w[0],w[1],w[2],0};
+    f.extra={w[3],w[4],w[5],0};
+    int index=dominant(w);
+    return w[index]==1 ? Art(index) : Art::Mixed;
+}
+static_assert(sizeof(Frame)==9*16);
+
+// A single bounded history per display. Sampling before changing the target
+// makes rapid key presses continuous, even halfway through an automatic morph.
+struct Journey {
+    double started=-duration;
     Weights source{};
-    Phase scheduled(double t,int screen,Art choice) const {
-        if(choice!=Art::Evolve) return {choice,0};
-        return started<0?phase(t,screen):phase(t-started+offset,0);
-    }
-public:
-    Weights weights(double t,int screen,Art choice) const {
-        auto stage=scheduled(t,screen,choice);
+    Art target=Art::Evolve;
+    Weights weights(double t,int screen) const {
         Weights w{};
-        int index=int(stage.art)%3;
-        w[index]=1-stage.amount;
-        w[(index+1)%3]=stage.amount;
-        if(started>=0 && t-started<duration) {
+        if(target==Art::Evolve) w=automatic(t,screen);
+        else w[int(target)]=1;
+        if(t-started<duration) {
             float u=float(ease((t-started)/duration));
-            for(int i=0;i<3;++i) w[i]=std::lerp(source[i],w[i],u);
+            for(int i=0;i<count;i++) w[i]=source[i]*(1-u)+w[i]*u;
         }
         return w;
     }
-    int shuffle(double t,int screen,Art choice,std::mt19937& gen,int previous) {
-        source=weights(t,screen,choice);
-        int current=int(std::max_element(source.begin(),source.end())-source.begin());
-        int target=(current+std::uniform_int_distribution<int>(1,2)(gen))%3;
-        if(target==previous) target=3-current-target;
-        started=t;
-        offset=target*540.+std::uniform_real_distribution<double>(45,200)(gen);
-        return target;
+    Art next(double t) const {
+        int index=target==Art::Evolve ? dominant(weights(t,0)) : int(target);
+        return Art((index+1)%count);
     }
-    Art apply(Frame& data,double t,int screen,Art choice) const {
-        if(started>=0 && t-started<duration) {
-            auto w=weights(t,screen,choice);
-            data.mix={w[0],w[1],w[2],0};
-            return Art::Mixed;
-        }
-        auto stage=scheduled(t,screen,choice);
-        data.mix.x=stage.amount;
-        return stage.art;
+    void select(double t,int screen,Art choice) {
+        source=weights(t,screen);
+        target=choice;
+        started=t;
+    }
+    Art prepare(Frame& data,double t,int screen) const {
+        return setWeights(data,weights(t,screen));
     }
 };
+
+struct Quality {
+    float scale=1;
+    double average=0;
+    int slow=0,fast=0;
+    void sample(double ms) {
+        if(!(ms>0) || !std::isfinite(ms)) return;
+        average=average?average*.94+ms*.06:ms;
+        slow=average>8?slow+1:0;
+        fast=average<3.8?fast+1:0;
+        if(slow>=60 && scale>.36f) {
+            scale=std::max(.36f,scale*.82f);slow=0;
+        } else if(fast>=450 && scale<1) {
+            scale=std::min(1.f,scale/.82f);fast=0;
+        }
+    }
+};
+
+inline bool presetKey(int key) {return key>='0' && key<='0'+count;}
+inline Art choiceForKey(int key) {return key=='0'?Art::Evolve:Art(key-'1');}
+inline float idleLight(bool full,double now,double lastInput) {
+    return brightness(full,std::max(0.,now-lastInput));
+}
 } // namespace sf

@@ -26,6 +26,12 @@ python3 script/release-setup.py --apple ~/Keys/Application.p12 ~/Keys/Installer.
 
 The [apple-signing environment](https://github.com/RealEmmettS/glimlow/settings/environments) permits only tags matching `v*`. Variables are `APPLE_SIGNING_IDENTITY` (SHA-1 fingerprint), `APPLE_INSTALLER_SIGNING_IDENTITY` (full Developer ID Installer name) and `APPLE_TEAM_ID`. If the legal identity changes, check those three values before provisioning.
 
+### Verify signing without publishing
+
+With the Apple signing variables and export secrets supplied in your environment, run `script/package-macos.sh --sign-test` after building the Mac bundles. It writes `build-mac/Glimlow-signature-test.pkg`, checks the hardened runtime and trusted timestamps, and verifies both installed payloads. This command does not contact the notary service. The release job uses `--release` and additionally requires notarization and Gatekeeper acceptance.
+
+The signing script verifies the [Apple Developer ID G2 intermediate](https://www.apple.com/certificateauthority/) against a pinned SHA-256 digest and Apple's trusted root. If a local Mac cannot build the certificate chain, install that public intermediate in the login Keychain with its default trust settings. Private identities imported by the script live only in a temporary keychain. The original search list is restored after signing.
+
 ## Connect the production website
 
 The production environment permits main and `v*` tags. Its variables are `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` for the existing Glimlow project. Create an [access token](https://vercel.com/account/tokens) scoped to its Vercel team. Enter it only at the hidden prompt. This stores `VERCEL_TOKEN` in GitHub's production environment.

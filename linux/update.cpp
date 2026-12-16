@@ -54,7 +54,7 @@ void message(GtkWindow *owner,const char *text){
 void download(Result *r);
 gboolean finish(gpointer data){
     std::unique_ptr<Result> r((Result*)data);
-    gtk_widget_set_sensitive(r->button,TRUE);gtk_button_set_label(GTK_BUTTON(r->button),"Check for Updates");
+    gtk_widget_set_sensitive(r->button,TRUE);gtk_button_set_label(GTK_BUTTON(r->button),"Check for Updates…");
     if(!gtk_widget_get_visible(GTK_WIDGET(r->owner)))return G_SOURCE_REMOVE;
     if(!r->error.empty()) message(r->owner,r->error.c_str());
     else if(!r->file.empty()){

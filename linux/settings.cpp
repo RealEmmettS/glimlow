@@ -1,0 +1,194 @@
+#include "activation.h"
+#include <filesystem>
+#include <string>
+
+namespace {
+GtkWidget *label(const char *text,const char *style=nullptr) {
+    auto w=gtk_label_new(text);
+    gtk_label_set_xalign(GTK_LABEL(w),0);
+    if(style) gtk_widget_add_css_class(w,style);
+    return w;
+}
+GtkWidget *box(GtkOrientation orientation,int spacing) {
+    return gtk_box_new(orientation,spacing);
+}
+void append(GtkWidget *parent,GtkWidget *child) {gtk_box_append(GTK_BOX(parent),child);}
+void margins(GtkWidget *w,int x,int y) {
+    gtk_widget_set_margin_start(w,x);gtk_widget_set_margin_end(w,x);
+    gtk_widget_set_margin_top(w,y);gtk_widget_set_margin_bottom(w,y);
+}
+
+// Draw the small tiles even on minimal desktops with no symbolic icon theme.
+enum Tile { Display,Timer,Undo,Check };
+GtkWidget *tile(Tile kind) {
+    auto icon=gtk_drawing_area_new();
+    int size=kind==Check?15:32;
+    gtk_widget_set_size_request(icon,size,size);
+    gtk_widget_set_valign(icon,GTK_ALIGN_CENTER);
+    gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(icon),[](GtkDrawingArea*,cairo_t *c,int w,int h,gpointer data){
+        auto kind=Tile(GPOINTER_TO_INT(data));
+        cairo_scale(c,w/32.,h/32.);
+        constexpr double colors[][3]={{.23,.52,.97},{.37,.33,.94},{.95,.54,.22},{.23,.69,.32}};
+        auto rgb=colors[kind];
+        cairo_set_source_rgb(c,rgb[0],rgb[1],rgb[2]);
+        cairo_set_line_join(c,CAIRO_LINE_JOIN_ROUND);
+        cairo_set_line_cap(c,CAIRO_LINE_CAP_ROUND);
+        if(kind==Check) cairo_arc(c,16,16,16,0,2*G_PI);
+        else {cairo_rectangle(c,7,7,18,18);cairo_set_line_width(c,14);cairo_stroke_preserve(c);}
+        cairo_fill(c);
+        cairo_set_source_rgb(c,1,1,1);cairo_set_line_width(c,kind==Check?3.0:1.9);
+        switch(kind){
+        case Display:
+            cairo_rectangle(c,6.5,8,19,13);
+            cairo_move_to(c,16,21);cairo_line_to(c,16,24);
+            cairo_move_to(c,13,24);cairo_line_to(c,19,24);break;
+        case Timer:
+            cairo_arc(c,16,16,9,1.5*G_PI,3.24*G_PI);
+            cairo_move_to(c,16,11);cairo_line_to(c,16,16);cairo_line_to(c,19,18);break;
+        case Undo:
+            cairo_move_to(c,12,8);cairo_line_to(c,7,13);cairo_line_to(c,12,18);
+            cairo_move_to(c,7,13);cairo_line_to(c,20,13);
+            cairo_arc(c,20,18,5,-G_PI/2,G_PI/2);cairo_line_to(c,16,23);break;
+        case Check:
+            cairo_move_to(c,9,16);cairo_line_to(c,14,21);cairo_line_to(c,23,10);break;
+        }
+        cairo_stroke(c);
+    },GINT_TO_POINTER(kind),nullptr);
+    return icon;
+}
+
+GtkWidget *row(GtkWidget *icon,const char *title,GtkWidget *detail,GtkWidget *action,bool header=false){
+    auto line=box(GTK_ORIENTATION_HORIZONTAL,12);
+    auto copy=box(GTK_ORIENTATION_VERTICAL,2);
+    gtk_widget_set_hexpand(copy,TRUE);
+    for(auto w:{icon,copy,action})gtk_widget_set_valign(w,GTK_ALIGN_CENTER);
+    append(copy,label(title,header?"title-1":"heading"));
+    append(copy,detail);
+    append(line,icon);append(line,copy);append(line,action);
+    if(!header) {margins(line,14,6);gtk_widget_set_size_request(line,-1,56);}
+    return line;
+}
+
+struct Settings {
+    GtkWindow *window;
+    GtkWidget *activate,*active,*playback,*delay,*editor,*spin,*timer,*disable,*startup,*off;
+    int saved=0;
+    void refresh(int minutes) {
+        bool on=saved>0;
+        gtk_widget_set_visible(activate,!on);
+        gtk_widget_set_visible(active,on);
+        gtk_label_set_text(GTK_LABEL(playback),on?"Glimlow":"Off");
+        gtk_widget_set_visible(disable,on);
+        gtk_widget_set_visible(off,!on);
+        gtk_label_set_text(GTK_LABEL(startup),on?"Starts at sign-in":"Enabled on activation");
+        gtk_spin_button_set_value(GTK_SPIN_BUTTON(spin),minutes);
+        auto text=std::to_string(minutes)+(minutes==1?" minute":" minutes");
+        gtk_label_set_text(GTK_LABEL(delay),text.c_str());
+        gtk_widget_set_visible(delay,TRUE);
+        gtk_widget_set_visible(editor,FALSE);
+        gtk_button_set_label(GTK_BUTTON(timer),"Configure Timer…");
+    }
+    void click(GtkWidget *button) {
+        if(button==timer && !gtk_widget_get_visible(editor)){
+            gtk_widget_set_visible(delay,FALSE);
+            gtk_widget_set_visible(editor,TRUE);
+            gtk_button_set_label(GTK_BUTTON(timer),saved?"Save Timer":"Done");
+            gtk_widget_grab_focus(spin);
+            return;
+        }
+        gtk_spin_button_update(GTK_SPIN_BUTTON(spin));
+        int minutes=gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(spin));
+        if(button==disable || button==activate || (saved && minutes!=saved)){
+            int desired=button==disable?0:minutes;
+            if(!changeSaver(window,desired))return;
+            saved=saverDelay();
+        }
+        refresh(minutes);
+    }
+};
+}
+
+GtkWindow *showSettings(GtkWindow *parent){
+    auto window=GTK_WINDOW(gtk_window_new());
+    gtk_window_set_title(window,"Glimlow Settings");
+    gtk_window_set_transient_for(window,parent);
+    gtk_window_set_destroy_with_parent(window,TRUE);
+    gtk_window_set_modal(window,TRUE);
+    gtk_window_set_resizable(window,FALSE);
+    gtk_window_set_default_size(window,478,-1);
+    auto keys=gtk_event_controller_key_new();
+    g_signal_connect(keys,"key-pressed",G_CALLBACK(+[](GtkEventControllerKey*,guint key,guint,GdkModifierType mods,gpointer w)->gboolean{
+        if(key!=GDK_KEY_Escape && !(key==GDK_KEY_w && (mods&GDK_CONTROL_MASK)))return FALSE;
+        gtk_window_close(GTK_WINDOW(w));return TRUE;
+    }),window);
+    gtk_widget_add_controller(GTK_WIDGET(window),keys);
+    auto s=new Settings{window};
+    g_object_set_data_full(G_OBJECT(window),"settings",s,[](gpointer data){delete static_cast<Settings*>(data);});
+    auto root=box(GTK_ORIENTATION_VERTICAL,0);
+    gtk_window_set_child(window,root);
+    margins(root,22,20);
+    // The same relative path works for native packages and mounted AppImages.
+    auto file=std::filesystem::read_symlink("/proc/self/exe").parent_path().parent_path()
+        / "share/icons/hicolor/256x256/apps/glimlow.png";
+    auto icon=std::filesystem::exists(file)?gtk_image_new_from_file(file.c_str()):gtk_image_new_from_icon_name("glimlow");
+    gtk_image_set_pixel_size(GTK_IMAGE(icon),50);
+    auto update=gtk_button_new_with_label("Check for Updates…");
+    g_signal_connect(update,"clicked",G_CALLBACK(checkUpdates),window);
+    auto version=label("Version " GLIMLOW_VERSION,"dim-label");
+    append(root,row(icon,"Glimlow",version,update,true));
+    auto heading=label("Screen Saver","heading");
+    gtk_widget_set_margin_top(heading,20);gtk_widget_set_margin_bottom(heading,9);
+    append(root,heading);
+    auto group=gtk_frame_new(nullptr);
+    gtk_widget_add_css_class(group,"view");
+    append(root,group);
+    auto list=box(GTK_ORIENTATION_VERTICAL,0);
+    gtk_frame_set_child(GTK_FRAME(group),list);
+    auto separator=[list]{
+        auto rule=gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+        gtk_widget_set_margin_start(rule,58);gtk_widget_set_margin_end(rule,14);
+        append(list,rule);
+    };
+    auto action=[s](const char *title){
+        auto button=gtk_button_new_with_label(title);
+        gtk_widget_set_size_request(button,168,-1);
+        g_signal_connect(button,"clicked",G_CALLBACK(+[](GtkWidget *button,gpointer data){
+            static_cast<Settings*>(data)->click(button);
+        }),s);
+        return button;
+    };
+
+    auto choice=box(GTK_ORIENTATION_HORIZONTAL,0);
+    s->activate=action("Activate Glimlow");
+    gtk_widget_add_css_class(s->activate,"suggested-action");
+    append(choice,s->activate);
+    s->active=box(GTK_ORIENTATION_HORIZONTAL,6);
+    append(s->active,tile(Check));append(s->active,label("Active","heading"));
+    append(choice,s->active);
+    s->playback=label("","dim-label");
+    append(list,row(tile(Display),"Automatic playback",s->playback,choice));
+    separator();
+
+    auto timing=box(GTK_ORIENTATION_VERTICAL,0);
+    s->delay=label("","dim-label");append(timing,s->delay);
+    s->editor=box(GTK_ORIENTATION_HORIZONTAL,6);
+    s->spin=gtk_spin_button_new_with_range(1,180,1);
+    gtk_editable_set_width_chars(GTK_EDITABLE(s->spin),3);
+    gtk_accessible_update_property(GTK_ACCESSIBLE(s->spin),GTK_ACCESSIBLE_PROPERTY_LABEL,"Minutes of inactivity",-1);
+    append(s->editor,s->spin);append(s->editor,label("min","dim-label"));
+    append(timing,s->editor);
+    s->timer=action("Configure Timer…");
+    append(list,row(tile(Timer),"Start after",timing,s->timer));
+    separator();
+
+    auto login=box(GTK_ORIENTATION_HORIZONTAL,0);
+    s->disable=action("Disable Autostart");
+    s->off=label("Off","dim-label");append(login,s->off);append(login,s->disable);
+    s->startup=label("","dim-label");
+    gtk_widget_set_tooltip_text(s->disable,"Stop automatic playback and keep Glimlow installed.");
+    append(list,row(tile(Undo),"Autostart",s->startup,login));
+    s->saved=saverDelay();
+    s->refresh(s->saved?s->saved:10);
+    gtk_window_present(window);
+    return window;
+}

@@ -66,13 +66,19 @@ std::string readEntry(){
     std::ifstream f(entry());
     return std::string(std::istreambuf_iterator<char>(f),{});
 }
-void change(GtkDialog *d,int response,gpointer data){
-    if(response!=1 && response!=2){gtk_window_destroy(GTK_WINDOW(d));return;}
-    auto minutes=gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(data));
+}
+int saverDelay(){
+    auto config=readEntry();
+    auto split=config.rfind("--idle-watch ");
+    if(config.find("\nX-Glimlow-Idle=true\n")==std::string::npos || split==std::string::npos) return 0;
+    auto minutes=g_ascii_strtoll(config.c_str()+split+13,nullptr,10);
+    return minutes>=1 && minutes<=180?int(minutes):0;
+}
+bool changeSaver(GtkWindow *d,int minutes){
     std::string error;
     std::error_code ec;
-    if(fs::exists(entry()) && !saverInstalled()) error="An unrelated autostart file exists. No change made.";
-    else if(response==2) fs::remove(entry(),ec);
+    if(fs::exists(entry()) && !saverDelay()) error="An unrelated autostart file exists. No change made.";
+    else if(!minutes) fs::remove(entry(),ec);
     else if(!hasWayland() && idleMs()==G_MAXUINT64) error="This desktop does not expose idle events. Use its screen saver preferences with glimlow --saver.";
     else {
         fs::create_directories(entry().parent_path(),ec);
@@ -89,12 +95,10 @@ void change(GtkDialog *d,int response,gpointer data){
     if(!error.empty()) {
         auto msg=gtk_message_dialog_new(GTK_WINDOW(d),GTK_DIALOG_MODAL,GTK_MESSAGE_WARNING,GTK_BUTTONS_CLOSE,"%s",error.c_str());
         g_signal_connect_swapped(msg,"response",G_CALLBACK(gtk_window_destroy),msg);
-        gtk_window_present(GTK_WINDOW(msg));return;
+        gtk_window_present(GTK_WINDOW(msg));return false;
     }
-    gtk_window_destroy(GTK_WINDOW(d));
+    return true;
 }
-}
-bool saverInstalled(){return readEntry().find("\nX-Glimlow-Idle=true\n")!=std::string::npos;}
 bool watchIdle(unsigned seconds,void (*changed)(bool)){
     activity=changed;
     static unsigned delay=seconds*1000;
@@ -123,27 +127,4 @@ bool watchIdle(unsigned seconds,void (*changed)(bool)){
         return G_SOURCE_CONTINUE;
     },nullptr);
     return true;
-}
-void checkUpdates(GtkWidget*,gpointer);
-void showSettings(GtkWindow *parent){
-    bool enabled=saverInstalled();
-    GtkWidget *dlg=gtk_dialog_new_with_buttons("Glimlow " GLIMLOW_VERSION " Settings",parent,GTK_DIALOG_MODAL,
-        "Cancel",GTK_RESPONSE_CANCEL,"Disable Autostart",2,enabled?"Save Timer":"Activate Glimlow",1,nullptr);
-    gtk_dialog_set_response_sensitive(GTK_DIALOG(dlg),2,enabled);
-    auto box=GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dlg)));
-    for(auto f:{gtk_widget_set_margin_top,gtk_widget_set_margin_bottom,gtk_widget_set_margin_start,gtk_widget_set_margin_end})f(GTK_WIDGET(box),20);
-    gtk_box_set_spacing(box,12);
-    auto label=gtk_label_new(enabled?"Glimlow starts automatically when you’re idle.":"Activate Glimlow to start it automatically when you’re idle.");
-    gtk_box_append(box,label);
-    gtk_box_append(box,gtk_label_new("Minutes of inactivity before Glimlow starts"));
-    auto spin=gtk_spin_button_new_with_range(1,180,1);
-    auto config=readEntry();auto split=config.find("--idle-watch ");
-    int delay=split==std::string::npos?10:atoi(config.c_str()+split+13);
-    gtk_spin_button_set_value(GTK_SPIN_BUTTON(spin),delay);gtk_box_append(box,spin);
-    gtk_box_append(box,gtk_label_new("Your desktop still controls locking and display sleep.\nDisabling autostart keeps Glimlow installed."));
-    auto update=gtk_button_new_with_label("Check for Updates");
-    g_signal_connect(update,"clicked",G_CALLBACK(checkUpdates),dlg);
-    gtk_box_append(box,update);
-    g_signal_connect(dlg,"response",G_CALLBACK(change),spin);
-    gtk_window_present(GTK_WINDOW(dlg));
 }

@@ -20,7 +20,7 @@ requirements = {
          'APPLE_INSTALLER_CERTIFICATE_P12_BASE64', 'APPLE_INSTALLER_CERTIFICATE_PASSWORD',
          'APPLE_API_KEY_P8_BASE64', 'APPLE_API_KEY_ID', 'APPLE_API_ISSUER_ID'},
         {('tag', 'v*')}),
-    SITE: ({'VERCEL_PROJECT_ID', 'VERCEL_ORG_ID'}, {'VERCEL_TOKEN'},
+    SITE: (set(), set(),
            {('branch', 'main'), ('tag', 'v*')})
 }
 
@@ -33,6 +33,9 @@ def inspect(env):
     actual = json.loads(gh('api', api+'deployment-branch-policies'))['branch_policies']
     if {(p['type'], p['name']) for p in actual} != policies:
         raise SystemExit(f'Unexpected deployment permissions on {env}. Review them before provisioning.')
+    if env == SITE:
+        print('production deployment permissions verified')
+        return {}, set()
     values = json.loads(gh('variable','list','-R',REPO,'--env',env,'--json','name,value'))
     variables = {v['name']:v['value'] for v in values if v['value']}
     if required - variables.keys():
@@ -80,19 +83,15 @@ def provision(env, values):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument('--apple',type=Path,nargs=3,metavar=('APPLICATION_P12','INSTALLER_P12','API_P8'))
-    group.add_argument('--vercel',action='store_true')
+    parser.add_argument('--apple',type=Path,nargs=3,metavar=('APPLICATION_P12','INSTALLER_P12','API_P8'))
     args = parser.parse_args()
-    if not args.apple and not args.vercel:
+    if not args.apple:
+        gh('api', f'repos/{REPO}/git/ref/heads/site-production', '--silent')
+        print('site-production branch exists')
         results = [inspect(env)[1] for env in requirements]
         return int(any(results))
     if not sys.stdin.isatty():
         raise SystemExit('Run provisioning from a local terminal.')
-    if args.vercel:
-        inspect(SITE)
-        provision(SITE,{'VERCEL_TOKEN':getpass('Vercel token: ').strip().encode()})
-        return
     variables,_ = inspect(APPLE)
     team = variables['APPLE_TEAM_ID']
     app,installer,api = args.apple

@@ -25,7 +25,8 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "main": false
+      "main": false,
+      "site-production": true
     }
   }
 }

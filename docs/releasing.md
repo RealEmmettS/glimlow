@@ -41,14 +41,12 @@ The signing script verifies the [Apple Developer ID G2 intermediate](https://www
 
 ## Connect the production website
 
-The production environment permits main and `v*` tags. Its variables are `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` for the existing Glimlow project. Create an [access token](https://vercel.com/account/tokens) scoped to its Vercel team. Enter it only at the hidden prompt. This stores `VERCEL_TOKEN` in GitHub's production environment.
+The Glimlow Vercel project uses its [GitHub integration](https://vercel.com/docs/git) with `RealEmmettS/glimlow`. GitHub Actions controls when a verified website reaches Vercel. No Vercel API credential, CLI login or active MCP session is needed by CI.
 
-```sh
-python3 script/release-setup.py --vercel
-python3 script/release-setup.py
-```
-
-Direct main deployments from Vercel's Git integration are disabled in vercel.json. GitHub stages only public/ and vercel.json. The CLI stages production without assigning its domains, then [promotes that deployment](https://vercel.com/docs/cli/promote) after asset verification. The workflow checks the production HTML and catalog and requests a rollback if either differs.
+- In [Production settings](https://vercel.com/shaughv/glimlow/settings/environments/production), set Branch Tracking to `site-production` and keep automatic domain assignment enabled. The static output directory is `public`. Keep direct main deployments disabled in `vercel.json`.
+- GitHub's `production` environment admits only `main` and `v*` tags. Run `python3 script/release-setup.py` to check these restrictions, the site branch and Apple signing configuration. Verify branch tracking separately in Vercel.
+- `site-production` contains deployment snapshots. Never use it for feature work or merge it into main. Each push comes from the protected delivery job using the temporary GitHub Actions credential. A snapshot contains the tracked static files and `vercel.json`, the verified `releases.json` and `glimlow-deployment.json` recording the source commit, release tag and run. It contains no app sources, workflow files, installers or signing material.
+- The workflow checks the [live marker](https://glimlow.vercel.app/glimlow-deployment.json), catalog and homepage. Allow time for propagation. After three minutes of mismatches it pushes the previous tree as a new commit and checks the restoration. A concurrent push blocks a stale rollback. Inspect [Vercel deployments](https://vercel.com/shaughv/glimlow/deployments) and the GitHub run if verification fails. Keep existing tags and published downloads intact.
 
 ## Select the release number
 
@@ -69,7 +67,7 @@ Major and minor releases select the entire matrix. Patch numbers advance globall
 ## Run the checks and deploy
 
 1. Run `python3 ci/test_policy.py`, `python3 tools/shaders.py --check`, `ci/check-secrets.sh` and the applicable [platform checks](engineering.md). Check protected deployment settings with `python3 script/release-setup.py`. Correct missing credentials before delivery.
-2. Push and review the branch. Require **Glimlow CI** as the branch check. Land the tested changes on main. Documentation alone runs policy and secret checks. A website-only push to main automatically stages and promotes the site after checks using the latest published catalog. Skip tagging and go directly to verification. Mixed website and native changes ship together with the app release.
+2. Push and review the branch. Require **Glimlow CI** as the branch check. Land the tested changes on main. Documentation alone runs policy and secret checks. A website-only push to main automatically deploys the site after checks using the latest published catalog. Skip tagging and go directly to verification. Mixed website and native changes ship together with the app release.
 3. For an app release, confirm the exact main commit passed **Glimlow CI**. Set `reviewed_sha` to its full commit ID. Check the preview again on that commit. A full release requires linux, mac, web and windows and no carried-forward platforms. Stop if the plan differs from what was reviewed.
 
 ```sh
@@ -95,7 +93,7 @@ Only an admin shipping an authorized release should run the next block. The tag 
 )
 ```
 
-The tag run compares the source with the last public release. After **Glimlow CI** passes, a Mac rebuild signs the exact tested bundles, notarizes the PKG, staples the ticket, checks Gatekeeper and tests installation. The production job assembles the named files, generates `releases.json`, `updates.txt` and `SHA256SUMS.txt`, scans the output and stages Vercel without assigning domains. It verifies GitHub draft digests, publishes the release, downloads and verifies the public files, then promotes the staged website. It compares the live homepage and catalog with the staged files and requests a rollback on mismatch.
+The tag run compares the source with the last public release. After **Glimlow CI** passes, a Mac rebuild signs the exact tested bundles, notarizes the PKG, staples the ticket, checks Gatekeeper and tests installation. The production job assembles the named files, generates `releases.json`, `updates.txt` and `SHA256SUMS.txt` and scans the output. It verifies GitHub draft digests, publishes the release, downloads and verifies the public files, then pushes the website snapshot to `site-production`. The same verification and recovery procedure applies to website-only deployments.
 
 ## Verify delivery and recover a failed run
 
@@ -106,6 +104,6 @@ gh run list --workflow ci.yml --event push --commit "$(git rev-parse HEAD)" --js
 gh run watch "$run_id" --exit-status
 ```
 
-For an app release run `gh release view "v$(cat VERSION)"` and `python3 ci/release.py verify-live --expect-tag "v$(cat VERSION)"`. For a website-only push run `python3 ci/release.py verify-live`. This checks the latest GitHub downloads, platform catalog and updater feed where available, plus production HTML and the catalog. The tag option also requires the published source to match the checkout. The verifier uses a temporary directory and leaves the bootstrap file alone. Check the live selector and update offers on each platform.
+For an app release run `gh release view "v$(cat VERSION)"` and `python3 ci/release.py verify-live --expect-tag "v$(cat VERSION)"`. For a website-only push run `python3 ci/release.py verify-live`. This checks the latest GitHub downloads, platform catalog and updater feed where available, plus production HTML, the catalog and the deployment marker. The tag option also requires the published source to match the checkout. The verifier uses a temporary directory and leaves the bootstrap file alone. Check the live selector and update offers on each platform.
 
 If delivery fails, inspect `gh run view "$run_id" --log-failed` privately. Correct transient or credential issues and rerun the **whole workflow** with `gh run rerun "$run_id"` so scope is recomputed. If the tag is already the latest public release, the rerun repairs the site using the published catalog without replacing any downloads. Verify again after recovery. Never move, delete or reuse a release tag. Code changes require a fresh, higher version. If a failed tag consumed the planned number, choose the next unused valid number in `VERSION` and run the preview again.

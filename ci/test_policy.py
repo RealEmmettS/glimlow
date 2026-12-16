@@ -5,6 +5,7 @@ from unittest.mock import patch
 from scope import classify,release_jobs,ALL,semver,plan
 from release import assemble,PRODUCTS,ASSETS,CATALOG,sha,upload_files,verify_live
 from prepare import bump,main as prepare
+from test_website import WebsiteDelivery
 
 class Policy(unittest.TestCase):
     def test_history(self):
@@ -145,9 +146,12 @@ class Policy(unittest.TestCase):
             metadata.side_effect=snapshot
             catalog=(public/'releases.json').read_bytes()
             html=Path('public/index.html').read_bytes()
-            request.side_effect=[io.BytesIO(catalog),io.BytesIO(html)]
+            marker=json.dumps({'source':'a'*40, 'release':'v2.1.0'}).encode()
+            request.side_effect=[io.BytesIO(catalog),io.BytesIO(html),io.BytesIO(marker)]
             verify_live('v2.1.0')
             with self.assertRaisesRegex(ValueError,'expected tag'):verify_live('v2.0.9')
+            request.side_effect=[io.BytesIO(catalog),io.BytesIO(html),io.BytesIO(b'{}')]
+            with self.assertRaisesRegex(ValueError,'Production marker'):verify_live()
             request.side_effect=[io.BytesIO(catalog),io.BytesIO(b'stale')]
             with self.assertRaisesRegex(ValueError,'Production'):verify_live()
             # Even a correctly hashed upload must agree with the website's catalog.
@@ -186,13 +190,21 @@ class Policy(unittest.TestCase):
         self.assertIn('script/package-macos.sh --release', sign)
         self.assertIn('path: dist/Glimlow-macOS-universal.pkg', sign)
         self.assertNotIn('secrets.APPLE_', site)
-        self.assertNotIn('secrets.VERCEL_', sign)
+        self.assertNotRegex(site, r'(?:^|[ {(])secrets[.\[]')
+        self.assertNotIn('VERCEL_', sign+site)
+        self.assertIn('environment: production', site)
+        self.assertIn('fetch-depth: 0', site)
+        self.assertLess(site.index('ci/release.py verify'), site.index('ci/website.py'))
+        self.assertNotIn('VERCEL_TOKEN', Path('script/release-setup.py').read_text())
+        config = json.loads(Path('vercel.json').read_text())
+        self.assertFalse(config['git']['deploymentEnabled']['main'])
+        self.assertTrue(config['git']['deploymentEnabled'].get('site-production', True))
 
     def test_docs(self):
         self.assertEqual(Path('AGENTS.md').read_bytes(),Path('CLAUDE.md').read_bytes())
         for name in ('AGENTS.md','README.md','docs/releasing.md'):
             text=Path(name).read_text().lower()
-            for word in ('automatically','patch','version','tag','website','vmajor.minor.patch'):
+            for word in ('automatically','patch','version','tag','website','vmajor.minor.patch','site-production'):
                 self.assertIn(word,text)
             for level in ('major','minor','patch'):
                 self.assertIn('python3 ci/prepare.py --bump '+level,text)

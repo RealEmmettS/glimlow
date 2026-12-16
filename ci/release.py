@@ -173,7 +173,11 @@ def verify_live(expect_tag=None):
             with urlopen(f'https://glimlow.vercel.app/{route}?commit={commit}',timeout=30) as response:
                 if response.read(len(expected)+1)!=expected:
                     raise ValueError(f'Production /{route} does not match the expected content')
-        print('Verified production homepage and catalog for',commit)
+        with urlopen(f'https://glimlow.vercel.app/glimlow-deployment.json?commit={commit}', timeout=30) as response:
+            marker = json.loads(response.read(4096))
+        if marker.get('source') != commit or marker.get('release') != data['tag']:
+            raise ValueError('Production marker does not match the checkout and release')
+        print('Verified production homepage, catalog and deployment marker for',commit)
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)

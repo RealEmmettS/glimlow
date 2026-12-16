@@ -68,4 +68,6 @@ If the number is already prepared, just run `python3 ci/prepare.py` to preview t
 
 CI runs the checks affected by each change. Website-only changes deploy automatically after checks on main without a tag. Mixed website and app changes ship with the app release. Pushing a stable `vMAJOR.MINOR.PATCH` tag matching VERSION on main automatically publishes the verified installers and deploys the website once all required checks pass. For a Mac build, the protected job automatically signs the app, screen saver and installer, requests notarization, staples the ticket and verifies Gatekeeper. Unchanged installers retain their original bytes and versions. Failed checks stop publication. Ordinary builds and pull requests run without signing or deployment credentials.
 
+After verification, GitHub Actions updates the `site-production` branch with the static website and published catalog. Vercel automatically deploys this branch through its GitHub integration. CI verifies the live site and restores the previous files if verification fails. The workflow needs no Vercel access token.
+
 [Build and test instructions](docs/engineering.md) · [Apple signing, deployment and releases](docs/releasing.md) · [MIT license](LICENSE)

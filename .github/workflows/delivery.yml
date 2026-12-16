@@ -71,12 +71,11 @@ jobs:
     env:
       PREVIOUS: ${{ inputs.previous }}
       PLATFORMS: ${{ inputs.platforms }}
-      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          fetch-depth: 0
       - if: inputs.mode == 'release'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
@@ -93,23 +92,10 @@ jobs:
           else
             python3 ci/release.py site
           fi
-      - name: Scan staged files and prepare deployment tools without credentials
+      - name: Scan the public site and any release files
         run: |
-          if [ -d release ]; then ci/check-secrets.sh release public; else ci/check-secrets.sh public; fi
-          npm install --prefix "$RUNNER_TEMP/vercel" --no-audit --no-fund --ignore-scripts vercel@69.2.0
-          echo "$RUNNER_TEMP/vercel/node_modules/.bin" >> "$GITHUB_PATH"
-          mkdir "$RUNNER_TEMP/site"
-          cp -R public vercel.json "$RUNNER_TEMP/site/"
-      - name: Stage the production site
-        id: stage
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          : "${VERCEL_TOKEN:?Configure the production environment}" "${VERCEL_PROJECT_ID:?}" "${VERCEL_ORG_ID:?}"
-          cd "$RUNNER_TEMP/site"
-          url=$("$RUNNER_TEMP/vercel/node_modules/.bin/vercel" deploy --prod --skip-domain --yes --token "$VERCEL_TOKEN")
-          [[ "$url" =~ ^https://[A-Za-z0-9.-]+\.vercel\.app$ ]]
-          echo "url=$url" >> "$GITHUB_OUTPUT"
+          if [ -d release ]; then ci/check-secrets.sh release public vercel.json; else ci/check-secrets.sh public vercel.json; fi
+          git rev-parse --verify refs/remotes/origin/site-production
       - if: inputs.mode == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -118,16 +104,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 ci/release.py verify
-      - name: Promote only the staged deployment
+      - name: Push the verified site to Vercel through GitHub and check production
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          URL: ${{ steps.stage.outputs.url }}
-        run: |
-          vercel promote "$URL" --yes --token "$VERCEL_TOKEN"
-          for _ in {1..12}; do
-            if curl -fsSL "https://glimlow.vercel.app/releases.json?commit=$GITHUB_SHA" | cmp - public/releases.json &&
-               curl -fsSL "https://glimlow.vercel.app/?commit=$GITHUB_SHA" | cmp - public/index.html; then exit 0; fi
-            sleep 5
-          done
-          vercel rollback --yes --token "$VERCEL_TOKEN"
-          exit 1
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+        run: python3 ci/website.py

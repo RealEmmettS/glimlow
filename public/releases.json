@@ -1,6 +1,6 @@
 {
-  "tag": "v2.0.3",
-  "commit": "0dd3cadda9884085f4e68c32f222fa185688aad1",
+  "tag": "v2.0.4",
+  "commit": "c6c7e961a337d9abb5b50e49160a8b4a9bdbf394",
   "platforms": {
     "windows": {
       "version": "2.0.3",
@@ -19,13 +19,13 @@
       }
     },
     "mac": {
-      "version": "2.0.3",
-      "source": "0dd3cadda9884085f4e68c32f222fa185688aad1",
+      "version": "2.0.4",
+      "source": "c6c7e961a337d9abb5b50e49160a8b4a9bdbf394",
       "files": [
         "Glimlow-macOS-universal.pkg"
       ],
       "sha256": {
-        "Glimlow-macOS-universal.pkg": "b19480b922c5638a1162f908b2e181577fd17bd6af57a78adf56bcb79df6bf5d"
+        "Glimlow-macOS-universal.pkg": "5b5770fa1b83e75cb9ab9a7912b46253911f51a45211a5cb1173ef53eda685bd"
       }
     },
     "linux": {

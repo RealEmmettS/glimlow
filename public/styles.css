@@ -369,3 +369,25 @@ noscript { position: absolute; bottom: 10px; }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
 }
+
+[data-dialog="downloads"] { text-decoration: underline; text-underline-offset: .24em; }
+.hero [data-dialog="downloads"] { margin-left: .5em; }
+[data-dialog="downloads"]:hover { color: var(--peach); }
+.chooser { display: grid; gap: .9rem; margin-top: 1.5rem; }
+.chooser label { display: grid; gap: .35em; color: #d2cdd1; font-size: .88rem; }
+.chooser select {
+  width: 100%; padding: .65em .9em; border: 1px solid #675669; border-radius: .6em;
+  background: #28212e; color: var(--paper); font: inherit; font-size: 1rem; color-scheme: dark;
+}
+.chooser select:focus-visible { outline: 2px solid var(--peach); }
+#downloads { width: 29rem; }
+#downloads h2 { padding-right: 3.2rem; font-size: clamp(1.4rem, 5vw, 1.9rem); text-wrap: balance; }
+#choice { overflow-wrap: anywhere; }
+#downloads .text-action { display: flex; margin-top: .65rem; }
+.styles { flex-wrap: wrap; gap: .25em 1.25em; }
+.hero .actions, .finale nav { flex-wrap: wrap; }
+@media (max-width: 550px) {
+  .styles { display: grid; grid-template-columns: repeat(3,1fr); width: fit-content; }
+  .styles button { min-height: 42px; }
+  .finale nav { gap: .85em; justify-content: center; }
+}

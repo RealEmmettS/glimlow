@@ -1,6 +1,52 @@
 {
-  "tag": "v1.1.0",
+  "tag": "v2.0.2",
+  "commit": "9846b9bfc4e83dc774c3a32cda0222e4af3a9cee",
   "platforms": {
-    "windows": {"version":"1.1.0","files":["Glimlow-x64.msi","Glimlow.exe"]}
+    "windows": {
+      "version": "2.0.2",
+      "source": "9846b9bfc4e83dc774c3a32cda0222e4af3a9cee",
+      "files": [
+        "Glimlow-x64.msi",
+        "Glimlow.exe"
+      ],
+      "sha256": {
+        "Glimlow-x64.msi": "0c7a9de53aa5e0420ccd1bf9be0ed9f8bc5c93dba558f402dc980b1abcc1d268",
+        "Glimlow.exe": "c2825f228ecefea12f9101bf23a0dbbe84bfd57bd683e0e09f466b521a08266f",
+        "Glimlow.scr": "c2825f228ecefea12f9101bf23a0dbbe84bfd57bd683e0e09f466b521a08266f",
+        "ScreenFractal-x64.msi": "0c7a9de53aa5e0420ccd1bf9be0ed9f8bc5c93dba558f402dc980b1abcc1d268",
+        "ScreenFractal.exe": "c2825f228ecefea12f9101bf23a0dbbe84bfd57bd683e0e09f466b521a08266f",
+        "ScreenFractal.scr": "c2825f228ecefea12f9101bf23a0dbbe84bfd57bd683e0e09f466b521a08266f"
+      }
+    },
+    "mac": {
+      "version": "2.0.2",
+      "source": "9846b9bfc4e83dc774c3a32cda0222e4af3a9cee",
+      "files": [
+        "Glimlow-macOS-universal.pkg"
+      ],
+      "sha256": {
+        "Glimlow-macOS-universal.pkg": "aca29f79350b9c3e2706cc12ac0855f4cb7f8f1d7121a2341483e571dd90e5e1"
+      }
+    },
+    "linux": {
+      "version": "2.0.2",
+      "source": "9846b9bfc4e83dc774c3a32cda0222e4af3a9cee",
+      "files": [
+        "Glimlow-linux-x64.AppImage",
+        "Glimlow-linux-x64.deb",
+        "Glimlow-linux-x64.rpm",
+        "Glimlow-linux-arm64.AppImage",
+        "Glimlow-linux-arm64.deb",
+        "Glimlow-linux-arm64.rpm"
+      ],
+      "sha256": {
+        "Glimlow-linux-x64.AppImage": "f707a406ee44e28b43298f2752daae1198db6b7eb3e0382c2083772c493e725a",
+        "Glimlow-linux-x64.deb": "ee596635f1c3f631ae4c864b6d77966f25826172f3a9d4fe33fe83747ede9df8",
+        "Glimlow-linux-x64.rpm": "6b0fd7cc4ec52164b33321dfcb5ff6b8cf4ae93c0f8869507a6996a897dda3be",
+        "Glimlow-linux-arm64.AppImage": "0858d8d7db92c460985c040b67a9bb97c75da50f30bd6afad1b5295fe639e6aa",
+        "Glimlow-linux-arm64.deb": "390ecfe11587d5f667c5764fd8bc5531d7f46b0e048f10ba2ae7c7382b0e13d6",
+        "Glimlow-linux-arm64.rpm": "94afd7b3acd1669bc7224b9cf96088957e76fed2bf5b17a505089a63965bc9d4"
+      }
+    }
   }
 }

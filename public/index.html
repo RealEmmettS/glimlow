@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#09070e">
-  <title>Glimlow | A living screensaver for Windows</title>
-  <meta name="description" content="Give every monitor its own evolving artwork. Try Silk, Prism and Abyss in your browser, then download the free Windows screensaver.">
+  <title>Glimlow | A living screensaver for your desktop</title>
+  <meta name="description" content="Give every monitor its own evolving artwork. Try six evolving fractals and get Glimlow for Windows, macOS or Linux.">
   <meta property="og:title" content="Glimlow">
-  <meta property="og:description" content="A living screensaver for Windows, drawn in real time. Try the interactive demo.">
+  <meta property="og:description" content="A living screensaver for your desktop, drawn in real time. Try the interactive demo.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://raw.githubusercontent.com/RealEmmettS/glimlow/main/public/assets/share.jpg">
   <meta property="og:image:alt" content="Glimlow beside a glowing glass spiral">
@@ -35,10 +35,12 @@
 <body>
 <svg width="0" height="0" style="position:absolute;" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="windows" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 4.4 10 3v8.1H1zm10.5-1.6L23 1v10.1H11.5zM1 12.6h9V21l-9-1.4zm10.5 0H23V23l-11.5-1.8z"/></symbol>
+  <symbol id="mac" viewBox="0 0 24 24"><path d="M4 4h16v12H4zM8 20h8M12 16v4"/></symbol>
+  <symbol id="linux" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></symbol>
   <symbol id="play" viewBox="0 0 24 24"><path d="M5 3.8a1 1 0 0 1 1.5-.9l14 8.2a1 1 0 0 1 0 1.8l-14 8.2a1 1 0 0 1-1.5-.9Z"/></symbol>
   <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.5" d="M8 5v14M16 5v14"/></symbol>
   <symbol id="download" viewBox="0 0 24 24"><path d="M12 2v14m-5-5 5 5 5-5M3 16v5h18v-5"/></symbol>
-  <symbol id="shuffle" viewBox="0 0 24 24"><path d="M2 6h2q3 0 5 3l6 8q1 1 3 1h4m-3-3 3 3-3 3M2 18h2q3 0 5-3m6-8q1-1 3-1h4m-3-3 3 3-3 3"/></symbol>
+  <symbol id="next-style" viewBox="0 0 24 24"><path d="M5 5v14l10-7zM19 5v14"/></symbol>
   <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-6-6 6 6-6 6"/></symbol>
@@ -54,12 +56,12 @@
       <div class="copy hero-copy">
         <img src="assets/mark.png" alt="" width="44" height="44">
         <h1 id="title"><span>Glimlow</span></h1>
-        <p>A living screensaver for Windows. Drawn in real time from a single evolving equation.</p>
+        <p>A living screensaver for your desktop. Six fractals, drawn in real time.</p>
         <div class="actions">
-          <a class="cta primary" href="https://github.com/RealEmmettS/glimlow/releases/latest/download/Glimlow-x64.msi"><svg aria-hidden="true" class="icon"><use href="#windows"/></svg>Download for Windows</a>
+          <a class="cta primary" data-download href="https://github.com/RealEmmettS/glimlow/releases/latest"><svg aria-hidden="true" class="icon"><use href="#download"/></svg><span>Choose download</span></a>
           <a class="cta link" href="#demo"><svg aria-hidden="true" class="icon"><use href="#play"/></svg>Try the demo</a>
         </div>
-        <small>Free for Windows 10 and 11 <span aria-hidden="true">·</span> x64</small>
+        <small><span data-platform>Windows · macOS · Linux</span> <button data-dialog="downloads">Other downloads</button></small>
       </div>
       <div class="world front" aria-hidden="true"><img class="layer fins" aria-hidden="true" alt="" src="assets/layers/fins-1600.webp" srcset="assets/layers/fins-1600.webp 1600w, assets/layers/fins-3840.webp 3840w" sizes="(max-aspect-ratio: 4/5) 155vw, (max-aspect-ratio: 16/9) 180vh, 104vw"><img class="layer wave" aria-hidden="true" alt="" src="assets/layers/wave-1600.webp" srcset="assets/layers/wave-1600.webp 1600w, assets/layers/wave-3840.webp 3840w" sizes="(max-aspect-ratio: 4/5) 155vw, (max-aspect-ratio: 16/9) 180vh, 104vw"></div>
     </div>
@@ -74,15 +76,18 @@
       <div class="console">
         <div>
           <h2 id="demo-heading">See the math move.</h2>
-          <p id="caption">Choose a style or shuffle between them.</p>
+          <p id="caption">Choose a style or press F for the next one.</p>
           <div role="group" aria-label="Fractal styles" class="styles">
             <button data-mode="0" aria-pressed="false">Silk</button>
             <button data-mode="1" aria-pressed="false">Prism</button>
             <button data-mode="2" aria-pressed="true">Abyss</button>
+            <button data-mode="3" aria-pressed="false">Bloom</button>
+            <button data-mode="4" aria-pressed="false">Ember</button>
+            <button data-mode="5" aria-pressed="false">Echo</button>
           </div>
         </div>
         <div class="player" role="group" aria-label="Preview controls">
-          <button class="round" id="random" aria-label="Shuffle fractal" title="Shuffle (F)"><svg aria-hidden="true" class="icon"><use href="#shuffle"/></svg></button>
+          <button class="round" id="next-preset" aria-label="Next style" title="Next style (F)"><svg aria-hidden="true" class="icon"><use href="#next-style"/></svg></button>
           <button class="round" id="playback" aria-label="Pause" title="Pause"><svg aria-hidden="true" class="icon"><use href="#pause"/></svg></button>
           <button class="round" id="expand-demo" aria-label="Expand preview" title="Expand preview"><svg aria-hidden="true" class="icon"><use href="#expand"/></svg></button>
         </div>
@@ -116,7 +121,7 @@
       </div>
       <div class="copy">
         <h2 id="lights-heading">Stay online.<br>Dim the lights.</h2>
-        <p>On AC power, fullscreen keeps your PC and displays awake. After 20 minutes without input, the artwork gradually dims while your work keeps running.</p>
+        <p>On AC power, fullscreen keeps your computer and displays awake. After 20 minutes without input, the artwork gradually dims while your work keeps running.</p>
         <div class="dimmer">
           <label for="minutes">Preview the dimming</label>
           <output for="minutes">20 min</output>
@@ -132,14 +137,14 @@
       <div class="world" aria-hidden="true"><img class="layer horizon" aria-hidden="true" alt="" src="assets/layers/horizon-1600.webp" srcset="assets/layers/horizon-1600.webp 1600w, assets/layers/horizon-3840.webp 3840w" sizes="(max-aspect-ratio: 4/5) 155vw, (max-aspect-ratio: 16/9) 180vh, 104vw" fetchpriority="low"><img class="layer crest" aria-hidden="true" alt="" src="assets/layers/crest-1600.webp" srcset="assets/layers/crest-1600.webp 1600w, assets/layers/crest-3840.webp 3840w" sizes="(max-aspect-ratio: 4/5) 155vw, (max-aspect-ratio: 16/9) 180vh, 104vw" fetchpriority="low"><img class="layer wave" aria-hidden="true" alt="" src="assets/layers/wave-1600.webp" srcset="assets/layers/wave-1600.webp 1600w, assets/layers/wave-3840.webp 3840w" sizes="(max-aspect-ratio: 4/5) 155vw, (max-aspect-ratio: 16/9) 180vh, 104vw"></div>
       <div class="copy">
         <h2 id="get-heading">Make it yours.</h2>
-        <p>Free and open source for Windows 10 and 11.</p>
+        <p>Free and open source for Windows, macOS and Linux.</p>
         <noscript><a href="https://github.com/RealEmmettS/glimlow#install-on-windows">How to install</a></noscript>
         <div class="actions">
-          <a class="cta primary" href="https://github.com/RealEmmettS/glimlow/releases/latest/download/Glimlow-x64.msi"><svg aria-hidden="true" class="icon"><use href="#windows"/></svg>Download for Windows</a>
+          <a class="cta primary" data-download href="https://github.com/RealEmmettS/glimlow/releases/latest"><svg aria-hidden="true" class="icon"><use href="#download"/></svg><span>Choose download</span></a>
           <button class="cta outline" data-dialog="install">How to install</button>
         </div>
         <nav aria-label="Other downloads and source">
-          <a href="https://github.com/RealEmmettS/glimlow/releases/latest/download/Glimlow.exe">Portable app</a>
+          <button data-dialog="downloads">Other downloads</button>
           <a href="https://github.com/RealEmmettS/glimlow">GitHub</a>
           <a href="https://github.com/RealEmmettS/glimlow/releases/latest/download/SHA256SUMS.txt">Checksums</a>
         </nav>
@@ -147,26 +152,32 @@
     </div>
   </section>
 </main>
+<dialog id="downloads" aria-labelledby="choice-title">
+  <button class="round dismiss" aria-label="Close"><svg aria-hidden="true" class="icon"><use href="#close"/></svg></button>
+  <h2 id="choice-title">Choose a download</h2>
+  <div class="chooser">
+    <label>Operating system<select id="os"></select></label>
+    <label>Architecture<select id="arch"></select></label>
+    <label>Format<select id="format"></select></label>
+  </div>
+  <p id="choice" role="status"></p>
+  <a id="chosen" class="cta primary">Download</a>
+  <a class="text-action" href="https://github.com/RealEmmettS/glimlow/releases">Release history</a>
+</dialog>
 <dialog id="install" aria-labelledby="install-title">
   <button class="round dismiss" aria-label="Close"><svg aria-hidden="true" class="icon"><use href="#close"/></svg></button>
-  <img src="assets/mark.png" alt="" width="44" height="44">
   <h2 id="install-title">Set up Glimlow</h2>
-  <p>Use a 64-bit x64 PC with Windows 10 (1703 or later) or Windows 11 and a Direct3D 11 driver supporting feature level 10 or higher.</p>
-  <ol>
-    <li>Run <strong>Glimlow-x64.msi</strong>. The unsigned installer requires administrator access to add the Windows screensaver.</li>
-    <li>Open <strong>Glimlow</strong> from Start. Click the fullscreen icon or press <kbd>F11</kbd>. Press <kbd>F</kbd> to shuffle or <kbd>Esc</kbd> to return to the window.</li>
-    <li>For automatic mode, search Start for <strong>Change screen saver</strong>. Select <strong>Glimlow</strong>, set your wait time, then choose <strong>Apply</strong>.</li>
-  </ol>
-  <p>Upgrading from Screen Fractal? The MSI keeps your screensaver settings. You may need to pin Glimlow again. The portable app supports manual mode only.</p>
-  <a class="cta primary" href="https://github.com/RealEmmettS/glimlow/releases/latest/download/Glimlow-x64.msi"><svg aria-hidden="true" class="icon"><use href="#windows"/></svg>Download for Windows</a>
+  <p id="instructions"></p>
+  <p>Use the fullscreen icon to fill every display. Press <kbd>F</kbd> for the next style, <kbd>1</kbd>–<kbd>6</kbd> to pick one, <kbd>0</kbd> for automatic evolution and <kbd>Esc</kbd> to return.</p>
+  <a class="cta primary" data-download href="https://github.com/RealEmmettS/glimlow/releases/latest"><svg aria-hidden="true" class="icon"><use href="#download"/></svg><span>Choose download</span></a>
 </dialog>
 <dialog id="performance" aria-labelledby="performance-title">
   <button class="round dismiss" aria-label="Close"><svg aria-hidden="true" class="icon"><use href="#close"/></svg></button>
   <img src="assets/mark.png" alt="" width="44" height="44">
   <h2 id="performance-title">Built to run for hours.</h2>
-  <p>The Windows app runs offline in C++ and Direct3D 11. It prefers integrated graphics, targets 30 frames per second, and lowers rendering resolution when your GPU needs more time.</p>
-  <p>In our tests on Intel Arc integrated graphics, the renderer averaged 29.95 to 29.99 fps with one or two 1080p views. Actual performance depends on your hardware and workload.</p>
-  <p>Fullscreen asks Windows to stay awake on AC power. Your normal power settings apply on battery or when minimized or locked. Dimming changes the artwork only. No screensaver can guarantee protection from burn-in.</p>
+  <p>Glimlow runs offline with Direct3D on Windows, Metal on macOS and OpenGL on Linux. It prefers integrated graphics, targets 30 frames per second, and lowers rendering resolution when your GPU needs more time.</p>
+  <p>In our Windows 1.1 tests on Intel Arc integrated graphics, the renderer averaged 29.95 to 29.99 fps with one or two 1080p views. Actual performance depends on your hardware and workload.</p>
+  <p>Fullscreen asks your system to stay awake on AC power. Your normal power settings apply on battery or when minimized or locked. Dimming changes the artwork only. No screensaver can guarantee protection from burn-in.</p>
   <a class="text-action" href="https://github.com/RealEmmettS/glimlow/blob/main/docs/engineering.md">Read the benchmark <svg aria-hidden="true" class="icon"><use href="#arrow"/></svg></a>
 </dialog>
 </body>

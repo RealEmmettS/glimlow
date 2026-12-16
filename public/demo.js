@@ -1,12 +1,12 @@
-// A single fullscreen triangle. The fragment shader uses the same orbit as the Windows renderer.
+import { presets } from './presets.js';
 const vertex = `#version 300 es
-out vec2 uv;
+out vec2 coord;
 void main() {
-  uv = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-  gl_Position = vec4(uv * 2. - 1., 0., 1.);
+  coord = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(coord * 2. - 1., 0., 1.);
 }`;
 
-async function renderer(canvas) {
+export async function renderer(canvas) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' });
   if (!gl) return null;
   const response = await fetch('field.frag');
@@ -25,7 +25,7 @@ async function renderer(canvas) {
   gl.useProgram(program);
   const uniform = name => gl.getUniformLocation(program, name);
   const view = uniform('view'), camera = uniform('camera'), waves = uniform('waves');
-  const flow = uniform('flow'), tint = uniform('tint'), accents = uniform('accents'), weights = uniform('weights');
+  const flow = uniform('flow'), tint = uniform('tint'), accents = uniform('accents'), weights = uniform('morph'), extra = uniform('extra');
 
   return (seconds, mix) => {
     const { clientWidth: w, clientHeight: h } = canvas.parentElement;
@@ -50,7 +50,8 @@ async function renderer(canvas) {
     gl.uniform4f(flow, Math.cos(bend), Math.sin(bend), Math.cos(turn), Math.sin(turn));
     gl.uniform4f(tint, .5 + .5 * wave(228.76, -1.05), .5 + .5 * wave(308.19, .8), .5 + .5 * wave(412.23), wave(75.71));
     gl.uniform4f(accents, wave(189.32, 1.6), wave(117.87, 3.2), wave(368.15, 2.5), wave(78.39, .8));
-    gl.uniform3fv(weights, mix);
+    gl.uniform4f(weights, ...mix.slice(0, 3), 0);
+    gl.uniform4f(extra, ...mix.slice(3), 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 }
@@ -61,7 +62,7 @@ export function createDemo(reduced) {
   const playback = document.querySelector('#playback');
   const styles = [...document.querySelectorAll('[data-mode]')];
   let active = false, paused = reduced, started = false, draw = null;
-  let style = 2, mix = [0, 0, 1], from = mix;
+  let style = 2, mix = presets.map((_, i) => Number(i === 2)), from = mix;
   let seconds = 40, changed = 0, last = 0, request = 0;
 
   function frame(now) {
@@ -103,8 +104,8 @@ export function createDemo(reduced) {
     draw = null;
     canvas.hidden = true;
     clip.hidden = false;
-    document.querySelector('#caption').textContent = 'Watch recordings from the Windows app.';
-    const name = styles[style].textContent.toLowerCase();
+    document.querySelector('#caption').textContent = 'Watch recordings from Glimlow.';
+    const name = presets[style].toLowerCase();
     clip.poster = 'assets/' + name + '.webp';
     clip.src = 'assets/' + name + '.mp4';
     sync();
@@ -113,7 +114,7 @@ export function createDemo(reduced) {
   new ResizeObserver(() => { if (active && draw && paused) draw(seconds, mix); }).observe(canvas.parentElement);
 
   function select(index) {
-    if (index === style) return;
+    if (index === style || !presets[index]) return;
     style = index;
     changed = seconds;
     from = mix;
@@ -123,7 +124,7 @@ export function createDemo(reduced) {
     if (clip.hasAttribute('src')) useClips();
     else sync();
   }
-  function shuffle() { select((style + 1 + Math.floor(Math.random() * 2)) % 3); }
+  function next() { select((style + 1) % presets.length); }
   function pause(value) {
     paused = value;
     playback.title = paused ? 'Play' : 'Pause';
@@ -132,11 +133,11 @@ export function createDemo(reduced) {
     sync();
   }
   styles.forEach((button, i) => button.addEventListener('click', () => select(i)));
-  document.querySelector('#random').addEventListener('click', shuffle);
+  document.querySelector('#next-preset').addEventListener('click', next);
   playback.addEventListener('click', () => pause(!paused));
   pause(paused);
   return {
-    shuffle, select, pause,
+    next, select, pause,
     visible(value) {
       if (value === active) return;
       active = value;

@@ -1,4 +1,5 @@
 import { createDemo } from './demo.js';
+import { setupDownloads } from './downloads.js';
 import { openCamera } from './camera.js';
 
 const $ = selector => document.querySelector(selector);
@@ -14,6 +15,7 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const compact = matchMedia('(max-height: 580px), (max-width: 355px)');
 const reduced = () => motion.matches || params.has('reducedMotion');
 const demo = createDemo(reduced());
+setupDownloads();
 const clamp = x => Math.min(1, Math.max(0, x));
 const ease = x => x * x * (3 - 2 * x);
 let current = 0, expanded = false, story = false, queued = false;
@@ -160,6 +162,8 @@ for (const button of document.querySelectorAll('[data-dialog]')) {
     dialog.scrollTop = 0;
     update();
   });
+  if (dialog.dataset.wired) continue;
+  dialog.dataset.wired = "true";
   dialog.addEventListener('close', update);
   dialog.querySelector('.dismiss').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', event => {
@@ -192,9 +196,9 @@ theatre.addEventListener('pointerdown', reveal);
 document.addEventListener('keydown', event => {
   if ($('dialog[open]') || event.ctrlKey || event.metaKey || event.altKey) return;
   if (expanded && event.key === 'Escape') expand(false);
-  if (current === 1 && !event.repeat) {
-    if (event.key.toLowerCase() === 'f') demo.shuffle();
-    if (['1','2','3'].includes(event.key)) demo.select(Number(event.key) - 1);
+  if ((expanded || current === 1 || (!story && theatre.contains(document.activeElement))) && !event.repeat) {
+    if (event.key.toLowerCase() === 'f') demo.next();
+    if (/^[1-6]$/.test(event.key)) demo.select(Number(event.key) - 1);
   }
   if (event.key !== 'Tab') return;
   if (expanded) { reveal(); return; }

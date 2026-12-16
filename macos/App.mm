@@ -101,7 +101,7 @@ static bool onAC() {
     showPreferences();
 }
 -(NSEvent*)event:(NSEvent*)e {
-    if(NSApp.modalWindow || !e.window || (e.window!=_main && ![_screens containsObject:e.window])) return e;
+    if(NSApp.modalWindow || _main.attachedSheet || !e.window || (e.window!=_main && ![_screens containsObject:e.window])) return e;
     if(e.type==NSEventTypeMouseMoved) {
         NSPoint p=NSEvent.mouseLocation;
         if(fabs(p.x-_mouse.x)>4 || fabs(p.y-_mouse.y)>4) {_mouse=p; _input=CACurrentMediaTime();}
@@ -162,7 +162,7 @@ static bool onAC() {
     [bar addItem:[NSMenuItem new]];bar.itemArray.lastObject.submenu=app;
     [app addItemWithTitle:@"About Glimlow" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
     [app addItemWithTitle:@"Check for Updates…" action:@selector(updateApp:) keyEquivalent:@""].target=self;
-    [app addItemWithTitle:@"Screen Saver Settings…" action:@selector(preferences:) keyEquivalent:@","].target=self;
+    [app addItemWithTitle:@"Settings…" action:@selector(preferences:) keyEquivalent:@","].target=self;
     [app addItem:[NSMenuItem separatorItem]];
     [app addItemWithTitle:@"Hide Glimlow" action:@selector(hide:) keyEquivalent:@"h"];
     [app addItemWithTitle:@"Quit Glimlow" action:@selector(terminate:) keyEquivalent:@"q"];

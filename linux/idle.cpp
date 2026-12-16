@@ -120,7 +120,7 @@ bool watchIdle(unsigned seconds,void (*changed)(bool)){
 }
 void checkUpdates(GtkWidget*,gpointer);
 void showSettings(GtkWindow *parent){
-    GtkWidget *dlg=gtk_dialog_new_with_buttons("Glimlow Screen Saver",parent,GTK_DIALOG_MODAL,
+    GtkWidget *dlg=gtk_dialog_new_with_buttons("Glimlow " GLIMLOW_VERSION " Settings",parent,GTK_DIALOG_MODAL,
         "Cancel",GTK_RESPONSE_CANCEL,"Remove Automatic Start",2,"Use Glimlow",1,nullptr);
     auto box=GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dlg)));
     for(auto f:{gtk_widget_set_margin_top,gtk_widget_set_margin_bottom,gtk_widget_set_margin_start,gtk_widget_set_margin_end})f(GTK_WIDGET(box),20);

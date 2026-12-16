@@ -30,12 +30,16 @@ inline Offer check(const std::string& text,const std::string& filename,const std
     if(text.size()>65536)throw std::runtime_error("Update list too large");
     std::istringstream lines(text);
     Offer result;
+    std::string tag;
     for(std::string line;std::getline(lines,line);) {
         std::istringstream fields(line);
         std::string release,file,version,hash,extra;
         if(!(fields>>release>>file>>version>>hash) || fields>>extra || hash.size()!=64 ||
            hash.find_first_not_of("0123456789abcdef")!=std::string::npos || parse(version)>parse(release))
             throw std::runtime_error("Invalid update list");
+        if(tag.empty())tag=release;
+        if(tag!=release || release.substr(0,release.rfind('.'))!=version.substr(0,version.rfind('.')))
+            throw std::runtime_error("Inconsistent release versions");
         if(file!=filename)continue;
         if(!result.url.empty()) throw std::runtime_error("Ambiguous update list");
         result={version,file,hash,base+"download/v"+release+"/"+file,parse(version)>parse(installed)};

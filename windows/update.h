@@ -22,7 +22,9 @@ inline std::string fetch(const std::string& url,size_t limit){
     DWORD code=0,n=sizeof(code);
     if(!WinHttpSendRequest(req.h,nullptr,0,nullptr,0,0,0) || !WinHttpReceiveResponse(req.h,nullptr)
         || !WinHttpQueryHeaders(req.h,WINHTTP_QUERY_STATUS_CODE|WINHTTP_QUERY_FLAG_NUMBER,nullptr,&code,&n,nullptr)
-        || code!=200) throw std::runtime_error("Download unavailable");
+        ) throw std::runtime_error("Download unavailable");
+    if(url==update::manifest && code==404)throw std::domain_error("Missing catalog");
+    if(code!=200)throw std::runtime_error("Download unavailable");
     std::string data;
     char buf[32768];
     do {
@@ -31,7 +33,7 @@ inline std::string fetch(const std::string& url,size_t limit){
     } while(n);
     return data;
 }
-struct Result {update::Offer offer;std::wstring msi;bool error=false;};
+struct Result {update::Offer offer;std::wstring msi;bool error=false,missing=false;};
 inline void start(HWND dlg,update::Offer offer={}){
     EnableWindow(GetDlgItem(dlg,104),FALSE);
     SetDlgItemTextW(dlg,104,offer.url.empty()?L"Checking...":L"Downloading...");
@@ -54,14 +56,16 @@ inline void start(HWND dlg,update::Offer offer={}){
                 if(!file)throw std::runtime_error("Cannot save update");
                 result->msi=path.wstring();
             }
-        } catch(...){result->error=true;}
+        } catch(const std::domain_error&){result->missing=true;}
+        catch(...){result->error=true;}
         if(PostMessageW(dlg,done,0,reinterpret_cast<LPARAM>(result.get()))) result.release();
     }).detach();
 }
 inline void finish(HWND dlg,LPARAM param){
     std::unique_ptr<Result> result(reinterpret_cast<Result*>(param));
     SetDlgItemTextW(dlg,104,L"Check for updates");EnableWindow(GetDlgItem(dlg,104),TRUE);
-    if(result->error) MessageBoxW(dlg,L"Cannot download or verify the update. Your installation is unchanged.",L"Glimlow",MB_OK);
+    if(result->missing) MessageBoxW(dlg,L"The latest release does not include an update catalog yet.",L"Glimlow",MB_OK);
+    else if(result->error) MessageBoxW(dlg,L"Cannot download or verify the update. Your installation is unchanged.",L"Glimlow",MB_OK);
     else if(!result->msi.empty()){
         if((INT_PTR)ShellExecuteW(dlg,L"open",result->msi.c_str(),nullptr,nullptr,SW_SHOWNORMAL)<=32)
             MessageBoxW(dlg,L"Windows Installer could not start.",L"Glimlow",MB_OK);

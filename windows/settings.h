@@ -35,6 +35,8 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
     bool selected=_wcsicmp(path.c_str(),current.c_str())==0;
     BOOL active=FALSE;
     bool ok=SystemParametersInfoW(SPI_GETSCREENSAVEACTIVE,0,&active,0)!=FALSE;
+    const BOOL wasActive=active;
+    if(!ok){MessageBoxW(dlg,L"Windows could not read screen saver settings.",L"Glimlow",MB_OK);return TRUE;}
     if(id==101){
         if(GetFileAttributesW(path.c_str())==INVALID_FILE_ATTRIBUTES) {
             MessageBoxW(dlg,L"Run the Glimlow MSI to install the screen saver first.",L"Glimlow",MB_OK);return TRUE;
@@ -54,7 +56,11 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
     ok=ok && SystemParametersInfoW(SPI_SETSCREENSAVEACTIVE,active,nullptr,SPIF_UPDATEINIFILE|SPIF_SENDCHANGE)
           && SystemParametersInfoW(SPI_GETSCREENSAVEACTIVE,0,&verify,0) && verify==active
           && value(desktopKey,L"SCRNSAVE.EXE")==path;
-    if(!ok) store(desktopKey,L"SCRNSAVE.EXE",current);
+    if(!ok) {
+        if(current.empty()) RegDeleteKeyValueW(HKEY_CURRENT_USER,desktopKey,L"SCRNSAVE.EXE");
+        else store(desktopKey,L"SCRNSAVE.EXE",current);
+        SystemParametersInfoW(SPI_SETSCREENSAVEACTIVE,wasActive,nullptr,SPIF_UPDATEINIFILE|SPIF_SENDCHANGE);
+    }
     MessageBoxW(dlg,ok?(id==101?L"Glimlow selected. Choose Configure to adjust the wait time.":L"Glimlow removed as the default."):
         L"Windows could not confirm the change. Choose Configure to review your settings.",L"Glimlow",MB_OK);
     return TRUE;

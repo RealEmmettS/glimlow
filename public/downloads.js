@@ -16,15 +16,18 @@ export function detect(nav) {
   return '';
 }
 
-function help(os, format) {
-  const settings = 'Press C to enable Glimlow, configure the idle time or restore your previous screen saver.';
+function help(os, format, version) {
+  if (os === 'windows' && version === '1.1.0') return format === 'exe'
+    ? 'Run the portable app on Windows 10 or 11 x64.'
+    : 'Run the MSI on Windows 10 or 11 x64, then select Glimlow in Screen Saver Settings.';
+  const settings = 'Press C to enable Glimlow, configure the idle time or restore your previous screen saver. You can also check for updates there.';
   if (os === 'windows') return format === 'exe'
     ? 'Run the portable app on Windows 10 or 11 x64. Automatic playback requires the MSI installer.'
     : 'Run the MSI as administrator on Windows 10 (1703 or newer) or Windows 11 x64 with Direct3D 11. Open Glimlow from Start. ' + settings;
   if (os === 'mac') return 'Run the universal PKG on macOS 13 or later with Metal. Open Glimlow in Applications. ' + settings + ' Allow System Events if prompted. If necessary, select Glimlow in System Settings under Screen Saver.';
   return (format === 'AppImage' ? 'Mark the AppImage as executable in Properties, then open it. Keep it in a stable location for automatic startup.'
     : 'Open the package in your software installer, then launch Glimlow from Applications.')
-    + ' Requires a compatible Linux desktop and OpenGL 3.3. Press C for automatic playback on supported desktops. Your desktop controls locking.';
+    + ' Requires a compatible Linux desktop and OpenGL 3.3. Press C for automatic playback on supported desktops and to check for updates. Your desktop controls locking.';
 }
 
 function options(select, values, labels, initial) {
@@ -83,7 +86,7 @@ export async function setupDownloads() {
     }
     document.querySelector('[data-platform]').textContent =
       [links[selected].version, cpus[arch.value], format.value].join(' · ');
-    $('instructions').textContent = help(selected, format.value);
+    $('instructions').textContent = help(selected, format.value, links[selected].version);
   }
   if (!available.length) return;
   refresh('os');

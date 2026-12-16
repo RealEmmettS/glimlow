@@ -16,7 +16,14 @@ struct Result {
     Offer offer;
     std::string error;
     fs::path file;
-    ~Result(){g_object_unref(owner);g_object_unref(button);}
+    ~Result(){
+        if(!file.empty() && getenv("APPIMAGE")){
+            std::error_code ignore;
+            fs::remove(file,ignore);
+            fs::remove(file.parent_path(),ignore);
+        }
+        g_object_unref(owner);g_object_unref(button);
+    }
 };
 std::string fetch(const std::string& url,size_t limit){
     struct Sink {std::string data;size_t limit;} sink{{},limit};
@@ -33,7 +40,11 @@ std::string fetch(const std::string& url,size_t limit){
         if(size*n>dest.limit-dest.data.size())return 0;
         dest.data.append(ptr,size*n);return size*n;
     });
-    if(curl_easy_perform(req.get())!=CURLE_OK)throw std::runtime_error("Download unavailable");
+    auto result=curl_easy_perform(req.get());
+    long status=0;
+    curl_easy_getinfo(req.get(),CURLINFO_RESPONSE_CODE,&status);
+    if(url==sf::update::manifest && status==404)throw std::domain_error("The latest release does not include an update catalog yet.");
+    if(result!=CURLE_OK || status!=200)throw std::runtime_error("Download unavailable");
     return sink.data;
 }
 void message(GtkWindow *owner,const char *text){
@@ -96,7 +107,8 @@ void download(Result *r){
                 r->file=fs::path(path)/r->offer.file;
                 if(!g_file_set_contents(r->file.c_str(),bytes.data(),bytes.size(),nullptr))throw std::runtime_error("Cannot save package");
             }
-        }catch(...){r->error="Cannot download or verify the update. Your installation is unchanged.";}
+        }catch(const std::domain_error& e){r->error=e.what();}
+        catch(...){r->error="Cannot download or verify the update. Your installation is unchanged.";}
         g_idle_add(finish,r);
     }).detach();
 }

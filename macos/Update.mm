@@ -7,15 +7,32 @@ static void message(NSString *description) {
     alert.informativeText=description;[alert runModal];
 }
 static void download(const std::string& url,NSUInteger limit,void (^complete)(NSData *)) {
+    NSWindow *parent=NSApp.mainWindow;
+    if(!parent || parent.attachedSheet) return;
+    BOOL checking=url==sf::update::manifest;
+    NSAlert *progress=[NSAlert new];
+    progress.messageText=checking?@"Checking for updates…":@"Downloading Glimlow…";
+    progress.informativeText=checking?@"Looking for the latest Mac installer.":@"Glimlow will verify the installer before opening it.";
+    [progress addButtonWithTitle:@"Cancel"];
+    NSProgressIndicator *bar=[[NSProgressIndicator alloc] initWithFrame:NSMakeRect(0,0,250,12)];
+    bar.indeterminate=YES;[bar startAnimation:nil];progress.accessoryView=bar;
     NSURL *target=[NSURL URLWithString:[NSString stringWithUTF8String:url.c_str()]];
     NSURLRequest *req=[NSURLRequest requestWithURL:target cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:30];
-    [[NSURLSession.sharedSession dataTaskWithRequest:req completionHandler:^(NSData *data,NSURLResponse *response,NSError *error){
+    NSURLSessionDataTask *task=[NSURLSession.sharedSession dataTaskWithRequest:req completionHandler:^(NSData *data,NSURLResponse *response,NSError *error){
         dispatch_async(dispatch_get_main_queue(),^{
-            if(error || ![response.URL.scheme isEqual:@"https"] || [(NSHTTPURLResponse*)response statusCode]!=200 || !data.length || data.length>limit)
+            if(parent.attachedSheet!=progress.window) return;
+            [parent endSheet:progress.window returnCode:NSModalResponseOK];
+            if(checking && [(NSHTTPURLResponse*)response statusCode]==404)
+                message(@"The latest release doesn’t include a Mac update catalog yet. Glimlow " GLIMLOW_VERSION " is still installed.");
+            else if(error || ![response.URL.scheme isEqual:@"https"] || [(NSHTTPURLResponse*)response statusCode]!=200 || !data.length || data.length>limit)
                 message(@"The download is unavailable. Check your connection or try again later.");
             else complete(data);
         });
-    }] resume];
+    }];
+    [progress beginSheetModalForWindow:parent completionHandler:^(NSModalResponse response){
+        if(response!=NSModalResponseOK) [task cancel];
+    }];
+    [task resume];
 }
 void checkForUpdates() {
     download(sf::update::manifest,65536,^(NSData *info){

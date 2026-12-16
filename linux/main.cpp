@@ -18,7 +18,8 @@ struct Surface {
 };
 GtkApplication *app;
 std::vector<std::unique_ptr<Surface>> panels;
-bool capture=false;
+bool capture=false, fHeld=false;
+guint watchTimer=0;
 bool full=false,saver=false,watch=false,smoke=false,failed=false,ac=false,locked=false;
 unsigned minutes=0,inhibit=0,draws=0;
 double elapsed=0,prev=0,idle=0;
@@ -82,7 +83,10 @@ gboolean key(GtkEventControllerKey*,guint code,guint,GdkModifierType mods,gpoint
     if(mods&(GDK_CONTROL_MASK|GDK_ALT_MASK|GDK_SUPER_MASK)) return FALSE;
     code=gdk_keyval_to_lower(code);
     if(code==GDK_KEY_F11 || (code==GDK_KEY_Escape && full) || (code==GDK_KEY_Return && !full)) toggle();
-    else if(code==GDK_KEY_f) select(panels.front()->journey.next(elapsed));
+    else if(code==GDK_KEY_f) {
+        if(!fHeld) select(panels.front()->journey.next(elapsed));
+        fHeld=true;
+    }
     else if(code==GDK_KEY_c){if(full)toggle();showSettings(panels.front()->window);}
     else if(sf::presetKey(code)) select(sf::choiceForKey(code));
     else return FALSE;
@@ -130,6 +134,10 @@ void create(){
     }),p.get());
     g_signal_connect(p->window,"close-request",G_CALLBACK(+[](GtkWindow*,gpointer)->gboolean{dismiss();return TRUE;}),nullptr);
     auto keys=gtk_event_controller_key_new();g_signal_connect(keys,"key-pressed",G_CALLBACK(key),p.get());
+    g_signal_connect(keys,"key-released",G_CALLBACK(+[](GtkEventControllerKey*,guint code,guint,GdkModifierType,gpointer){
+        if(gdk_keyval_to_lower(code)==GDK_KEY_f) fHeld=false;
+    }),nullptr);
+    g_signal_connect(p->window,"notify::is-active",G_CALLBACK(+[](GtkWindow*,GParamSpec*,gpointer){fHeld=false;}),nullptr);
     gtk_widget_add_controller(GTK_WIDGET(p->window),keys);
     auto click=gtk_gesture_click_new();gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(click),0);
     g_signal_connect(click,"pressed",G_CALLBACK(pressed),p.get());
@@ -159,6 +167,7 @@ void toggle(){full=!full;idle=now();layout();}
 void dismiss(){
     power(false);
     if(!watch){quit();return;}
+    if(watchTimer){g_source_remove(watchTimer);watchTimer=0;}
     while(!panels.empty()){gtk_window_destroy(panels.back()->window);panels.pop_back();}
     full=false;
 }
@@ -187,11 +196,10 @@ void activate(GtkApplication*,gpointer){
             if(locked){power(false);if(watch)dismiss();}
         },nullptr,nullptr);
     if(watch){
-        static guint timer=0;
         g_application_hold(G_APPLICATION(app));
         if(!watchIdle(minutes*60,[](bool inactive){
-            if(timer){g_source_remove(timer);timer=0;}
-            if(inactive && !locked){full=true;prev=idle=now();layout();timer=g_timeout_add(33,tick,nullptr);}
+            if(watchTimer){g_source_remove(watchTimer);watchTimer=0;}
+            if(inactive && !locked){full=true;prev=idle=now();layout();watchTimer=g_timeout_add(33,tick,nullptr);}
             else dismiss();
         })){failed=true;quit();return;}
     } else {full=saver;layout();}

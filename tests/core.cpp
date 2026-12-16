@@ -2,6 +2,7 @@
 #include "update.h"
 #include <cassert>
 #include <numeric>
+#include <limits>
 #include <cstdio>
 using namespace sf;
 int main() {
@@ -17,10 +18,13 @@ int main() {
     std::string sha(64,'a');
     auto list="2.0.10 mac.pkg 2.0.10 "+sha+"\n2.0.10 win.msi 2.0.2 "+sha+"\n";
     assert(update::check(list,"mac.pkg","2.0.9").newer);
-    assert(!update::check(list,"win.msi","2.0.2").newer);
+    auto reused=update::check(list,"win.msi","2.0.2");
+    assert(!reused.newer && reused.url==update::base+"download/v2.0.10/win.msi" && reused.sha==sha);
+    assert(update::check(list,"win.msi","2.0.1").newer);
+    assert(update::hex(std::array<unsigned char,32>{}.data())==std::string(64,'0'));
     assert(!update::check(list,"mac.pkg","2.1.0").newer);
     for(auto bad:{list+list,std::string(""),"2.0.x mac.pkg 2.0.0 "+sha,"2.0.0 mac.pkg 2.0.1 "+sha,
-                  std::string("2.0.0 mac.pkg 2.0.0 bad"),"../1.0.0 mac.pkg 1.0.0 "+sha}){
+                  "2.0.1 mac.pkg 1.0.0 "+sha,list+"2.0.11 alien 2.0.11 "+sha,std::string("2.0.0 mac.pkg 2.0.0 bad"),"../1.0.0 mac.pkg 1.0.0 "+sha}){
         bool caught=false;
         try{update::check(bad,"mac.pkg","1.0.0");}catch(const std::runtime_error&){caught=true;}
         assert(caught);
@@ -32,7 +36,12 @@ int main() {
         auto choice=a.next(t);
         assert(int(choice)==(n+1)%count);
         a.select(t,0,choice);b.select(t,1,choice);
-        assert(a.weights(t,0)==old && b.weights(t,1)==second);
+        // ARM may contract a multiply-add in just one of the two inlined evaluations.
+        constexpr float tolerance=2*std::numeric_limits<float>::epsilon();
+        for(int i=0;i<count;i++) {
+            assert(std::abs(a.weights(t,0)[i]-old[i])<=tolerance);
+            assert(std::abs(b.weights(t,1)[i]-second[i])<=tolerance);
+        }
         assert(a.weights(t+duration,0)[int(choice)]>.9999);
         assert(b.weights(t+duration,1)[int(choice)]>.9999);
         assert(std::abs(std::accumulate(old.begin(),old.end(),0.)-1)<1e-5);

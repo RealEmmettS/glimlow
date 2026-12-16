@@ -17,6 +17,9 @@ jobs:
           sudo installer -pkg dist/Glimlow-macOS-universal.pkg -target /
           codesign --verify --strict /Applications/Glimlow.app
           build-mac/SaverCheck "/Library/Screen Savers/Glimlow.saver"
+      - if: github.event_name == 'schedule'
+        name: Exercise ten minutes of render frames
+        run: build-mac/GlimlowLab 160 90 18000 7 0 >/dev/null
       - if: matrix.os == 'macos-15'
         run: tar -cf dist/mac-bundles.tar build-mac/Glimlow.app build-mac/Glimlow.saver
       - if: matrix.os == 'macos-15'

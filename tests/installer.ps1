@@ -51,6 +51,16 @@ Invoke-MsiCheck '/i' $release 'Upgrade'
 Assert-Payload
 Invoke-MsiCheck '/x' $release 'RemoveUpgrade'
 Assert-Clean
+$prior = Join-Path $PWD 'build\Glimlow-1.1.0.msi'
+Invoke-WebRequest -Uri 'https://github.com/RealEmmettS/glimlow/releases/download/v1.1.0/Glimlow-x64.msi' -OutFile $prior
+if ((Get-FileHash -LiteralPath $prior -Algorithm SHA256).Hash -ne '6cc5a38938ef4403eec88f88166dd979aa0c1361a257e1928050e60bda604d3f') {
+    throw 'Unexpected Glimlow 1.1.0 installer checksum'
+}
+Invoke-MsiCheck '/i' $prior 'InstallGlimlow1'
+Invoke-MsiCheck '/i' $release 'UpgradeGlimlow1'
+Assert-Payload
+Invoke-MsiCheck '/x' $release 'RemoveGlimlowUpgrade'
+Assert-Clean
 Invoke-MsiCheck '/i' $release 'CleanInstall'
 Assert-Payload
 Remove-Item -LiteralPath $saver

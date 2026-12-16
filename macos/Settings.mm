@@ -47,9 +47,11 @@ static void selectSaver(BOOL enable) {
 void checkForUpdates();
 void showPreferences() {
     NSAlert *panel=[NSAlert new];
-    panel.messageText=@"Screen Saver";
+    panel.messageText=@"Glimlow " GLIMLOW_VERSION " Settings";
     panel.informativeText=@"Choose Glimlow for automatic playback, set the idle time in Lock Screen, or restore your previous screen saver. This keeps Glimlow installed.";
     for(NSString *name in @[@"Use Glimlow",@"Configure Timer…",@"Restore Previous",@"Check for Updates…",@"Cancel"]) [panel addButtonWithTitle:name];
+    panel.buttons.firstObject.keyEquivalent=@"";
+    panel.buttons.lastObject.keyEquivalent=@"\r";
     switch([panel runModal]-NSAlertFirstButtonReturn) {
         case 0: selectSaver(YES); break;
         case 1: settings(YES); break;

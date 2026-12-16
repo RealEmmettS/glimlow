@@ -8,6 +8,9 @@ import subprocess
 NATIVE={'mac','windows','linux'}
 ALL=NATIVE|{'web'}
 DOCS={'AGENTS.md','CLAUDE.md','README.md'}
+# Exercise the full matrix when editing the planner or publisher. These files
+# never enter a native build, so they cannot by themselves require new binaries.
+RELEASE_POLICY={'ci/scope.py','ci/test_policy.py','ci/release.py'}
 SHARED={'src/art.hlsl','src/journey.h','src/scene.h','src/presets.def','tools/shaders.py',
         'tests/visual.py','tests/frames.json','docs/icon.png','CMakeLists.txt','LICENSE'}
 WINDOWS={'src/main.cpp','src/options.h','src/display.h','src/renderer.cpp','src/renderer.h',
@@ -30,7 +33,9 @@ def consumers(name):
 
 def classify(paths,release=False):
     result=set()
-    for path in paths: result.update(consumers(path))
+    for path in paths:
+        if release and path in RELEASE_POLICY:continue
+        result.update(consumers(path))
     if not paths or ('VERSION' in paths and not release and not result & NATIVE):return ALL.copy()
     return result
 
@@ -89,8 +94,17 @@ def plan(env,event):
             pr=event['pull_request']
             base,tip=pr['base']['sha'],pr['head']['sha']
             paths=diff(git('merge-base',base,tip),tip)|diff(base,head)
+        elif event.get('deleted') or event.get('forced'):
+            return fallback
+        elif event.get('created'):
+            # A first push has an all-zero "before". Compare the whole topic
+            # branch to its fork point, including earlier unpushed commits.
+            if not ref.startswith('refs/heads/') or ref in ('refs/heads/main','refs/heads/site-production'):
+                return fallback
+            bases=git('merge-base','--all','refs/remotes/origin/main',head).splitlines()
+            if len(bases)!=1:return fallback
+            paths=diff(bases[0],head)
         else:
-            if event.get('deleted') or event.get('created') or event.get('forced'):return fallback
             git('merge-base','--is-ancestor',event['before'],head)
             paths=diff(event['before'],head)
     except (ValueError,UnicodeError,KeyError,subprocess.SubprocessError):return fallback

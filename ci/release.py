@@ -124,7 +124,11 @@ def publish():
     existing=next((d for d in drafts if d['tag_name']==tag),None)
     if existing:
         if not existing['draft'] or existing['target_commitish']!=commit:raise ValueError('Unexpected draft')
-    else:gh('release','create',tag,'--repo',REPO,'--draft','--verify-tag','--target',commit,'--title','Glimlow '+tag,'--notes-file','notes.md','--generate-notes')
+    else:
+        # An intervening tag may have failed before publication.
+        gh('release','create',tag,'--repo',REPO,'--draft','--verify-tag','--target',commit,
+           '--title','Glimlow '+tag,'--notes-file','notes.md','--generate-notes',
+           '--notes-start-tag',os.environ['PREVIOUS'])
     gh('release','upload',tag,'--repo',REPO,'--clobber',*map(str,files))
     expected={p.name:'sha256:'+sha(p) for p in files}
     uploaded=json.loads(gh('release','view',tag,'--repo',REPO,'--json','assets'))['assets']

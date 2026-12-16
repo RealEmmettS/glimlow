@@ -3,7 +3,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 from scope import classify,release_jobs,ALL,semver,plan
-from release import assemble,PRODUCTS,ASSETS,CATALOG,sha,upload_files,verify_live
+from release import assemble,PRODUCTS,ASSETS,CATALOG,sha,upload_files,verify_live,publish
 from prepare import bump,main as prepare
 from test_website import WebsiteDelivery
 from test_notarize import NotaryCommand
@@ -19,6 +19,37 @@ class Policy(unittest.TestCase):
         self.assertEqual(classify(['public/app.js','windows/update.h']),{'web','windows'})
         for paths in [[],['unknown'],['src/art.hlsl'],['ci/scope.py'],['src/presets.def'],['VERSION']]:
             self.assertEqual(classify(paths),ALL)
+
+    @patch('scope.git')
+    @patch('scope.diff')
+    def test_first_branch_push(self,diff,git):
+        env={'GITHUB_EVENT_NAME':'push','GITHUB_SHA':'abc','GITHUB_REF':'refs/heads/feature'}
+        event={'created':True,'before':'0'*40}
+        for paths,expected in [({'public/app.js','tests/web.py'},{'web'}),
+                               ({'macos/Saver.mm'},{'mac'}),
+                               ({'src/main.cpp','linux/main.cpp'},{'windows','linux'}),
+                               ({'ci/scope.py'},ALL),(set(),ALL)]:
+            git.side_effect=['abc','base']
+            diff.return_value=paths
+            self.assertEqual(plan(env,event),(expected,'validate',''))
+            git.assert_called_with('merge-base','--all','refs/remotes/origin/main','abc')
+            diff.assert_called_with('base','abc')
+        diff.reset_mock()
+        for base in ('','base1\nbase2'):
+            git.side_effect=['abc',base]
+            self.assertEqual(plan(env,event),(ALL,'validate',''))
+        for ref in ('refs/heads/main','refs/heads/site-production'):
+            git.side_effect=['abc']
+            self.assertEqual(plan(dict(env,GITHUB_REF=ref),event),(ALL,'validate',''))
+        diff.assert_not_called()
+
+    def test_automation_is_not_an_installer_change(self):
+        policy={'ci/test_policy.py','ci/scope.py','ci/release.py'}
+        self.assertEqual(classify(policy),ALL)
+        with self.assertRaisesRegex(ValueError,'No application change'):
+            release_jobs(policy|{'VERSION'},'2.0.2','2.0.3')
+        self.assertEqual(release_jobs(policy|{'VERSION','macos/App.mm'},'2.0.2','2.0.3'),{'mac'})
+        self.assertEqual(release_jobs(policy|{'unknown'},'2.0.2','2.0.3'),ALL)
     @patch('scope.git',return_value='abc')
     @patch('scope.diff')
     def test_automatic_deployment(self,diff,git):
@@ -127,6 +158,25 @@ class Policy(unittest.TestCase):
             with self.assertRaises(ValueError):assemble('2.0.2','c'*40,{'mac'},old,folder)
             (folder/PRODUCTS['mac'][0]).unlink()
             with self.assertRaises(ValueError):assemble('2.0.2','c'*40,PRODUCTS,None,folder)
+
+    @patch.dict('os.environ',GITHUB_SHA='a'*40,GITHUB_REF_NAME='v2.0.2',PREVIOUS='v1.1.0')
+    @patch('release.metadata',return_value={'tag_name':'v1.1.0'})
+    @patch('release.gh')
+    def test_notes_from_last_public_release(self,gh,metadata):
+        with tempfile.TemporaryDirectory() as directory:
+            folder=Path(directory)
+            for names in PRODUCTS.values():
+                for name in names:(folder/name).write_bytes(b'A'*1024)
+            assemble('2.0.2','a'*40,PRODUCTS,None,folder)
+            assets=[{'name':p.name,'digest':'sha256:'+sha(p)} for p in upload_files(folder)]
+            gh.side_effect=['a'*40,'[]','','',json.dumps({'assets':assets}),'']
+            with patch('release.OUTPUT',folder), patch('release.CATALOG',folder/'releases.json'):
+                publish()
+            create=gh.call_args_list[2].args
+            self.assertEqual(create[:3],('release','create','v2.0.2'))
+            self.assertIn('--generate-notes',create)
+            self.assertEqual(create[create.index('--notes-start-tag')+1],'v1.1.0')
+            self.assertEqual(gh.call_args.args[:3],('release','edit','v2.0.2'))
 
     @patch('release.git',return_value='a'*40)
     @patch('release.gh')

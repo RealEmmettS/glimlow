@@ -13,6 +13,7 @@ Update README.md, AGENTS.md and CLAUDE.md as part of the change that affects the
 ## Choose the delivery path
 
 - Documentation alone runs policy and secret checks. Website-only changes, including accompanying docs, deploy automatically after checks pass on `main`. Leave `VERSION` alone and do not tag either case. Verify website deployments with the procedure below.
+- On the first push of a topic branch, CI checks all changes since the branch split from main. A missing or ambiguous base, an empty diff or a forced push triggers full validation. Push the topic branch before landing it on main.
 - CI combines the affected platforms for mixed changes. A single host fix runs that host's jobs. Shared artwork, unknown scope, scheduled runs and manual validation run the full matrix. Mixed app and website changes wait for a release tag. Use **Glimlow CI** as the required aggregate check.
 - A push of a new stable `vMAJOR.MINOR.PATCH` tag matching `VERSION` on main authorizes automatic publication and deployment after all required checks pass. Only repository admins can push release tags. Never push a release tag for routine validation.
 
@@ -26,6 +27,7 @@ Use one increasing sequence of tags across all platforms. `VERSION` is the build
 | Minor version for compatible new features on all platforms, reset patch | `python3 ci/prepare.py --bump minor` | 2.5.0 |
 | Patch for compatible bug fixes, preserve major and minor | `python3 ci/prepare.py --bump patch` | 2.4.10 |
 
+- CI runs all platforms when the scope planner, its policy tests or the release publisher change. Those changes alone require no app version bump. The publisher starts release notes at the last public release, skipping failed tags.
 - Run `python3 ci/prepare.py` to preview the committed diff from the latest public release. Check the required jobs and installers to carry forward. It never tags or publishes. If you bumped, review `git diff -- VERSION`, then run `git add VERSION` and `git commit -m "Prepare Glimlow $(cat VERSION)"`. Never hand-edit generated version resources or the bootstrap catalog.
 - All applications share major and minor versions. Ship features together. An isolated patch rebuilds affected platforms and preserves the verified bytes, checksums and actual versions of untouched installers. For example, after v2.0.0, a Mac-only v2.0.1 and Windows-only v2.0.2 leave Linux at 2.0.0 and Mac at 2.0.1. A shared fix or v2.1.0 reunites all three. Preserve Windows upgrade identifiers, ScreenFractal aliases and stable download names.
 - Run the relevant tests in [engineering](docs/engineering.md), `python3 ci/test_policy.py`, `python3 tools/shaders.py --check` and `ci/check-secrets.sh`. Review the changes, push the branch and land the tested code on main. Confirm the exact main commit passed **Glimlow CI**. Check both protected environments with `python3 script/release-setup.py` before tagging. Resolve any omissions using [the signing guide](docs/releasing.md).

@@ -1,8 +1,10 @@
-import json,re,tempfile,unittest
+import io,json,re,shutil,tempfile,unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 from scope import classify,release_jobs,ALL,semver,plan
-from release import assemble,PRODUCTS,validate
+from release import assemble,PRODUCTS,ASSETS,CATALOG,sha,upload_files,verify_live
+from prepare import bump,main as prepare
 
 class Policy(unittest.TestCase):
     def test_history(self):
@@ -42,13 +44,57 @@ class Policy(unittest.TestCase):
         for event in [{'forced':True},{'deleted':True}]:
             with self.assertRaises(ValueError):plan(env,event)
         with self.assertRaises(ValueError):plan(dict(env,GITHUB_REF='refs/tags/v2.1.0'),{})
+        with patch('scope.run',return_value='v2.0.1'):
+            self.assertEqual(plan(env,{}),(set(),'recover','v2.0.1'))
+            with patch('scope.git',side_effect=['abc','','moved']):
+                with self.assertRaisesRegex(ValueError,'Moved tag'):plan(env,{})
+
+    def test_bumps(self):
+        self.assertEqual(bump('2.4.9','major'),'3.0.0')
+        self.assertEqual(bump('2.4.9','minor'),'2.5.0')
+        self.assertEqual(bump('2.4.9','patch'),'2.4.10')
+        for bad in ('3.1.0','3.0.1','2.5.1'):
+            with self.assertRaises(ValueError):release_jobs(['macos/App.mm'],'2.4.9',bad)
+        self.assertEqual(release_jobs(['macos/App.mm'],'2.4.9','3.0.0'),ALL)
+        self.assertEqual(release_jobs(['src/scene.h'],'2.4.9','2.4.10'),ALL)
+
+    @patch('prepare.gh',return_value='v2.4.9')
+    @patch('prepare.git',return_value='')
+    @patch('prepare.diff',return_value={'macos/Saver.mm'})
+    def test_prepare(self,diff,git,gh):
+        with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()) as output:
+            version=Path(directory)/'VERSION'
+            version.write_text('2.4.9\n')
+            with patch('prepare.Path',return_value=version):
+                for command in ('tag','ls-remote'):
+                    git.side_effect=lambda op,*args: 'v2.4.10' if op==command else ''
+                    with self.assertRaisesRegex(SystemExit,'already exists'):
+                        prepare(['--bump','patch'])
+                    self.assertEqual(version.read_text(),'2.4.9\n')
+                git.side_effect=None
+                diff.return_value={'public/index.html'}
+                for level in ('patch','minor','major'):
+                    with self.assertRaisesRegex(SystemExit,'No application change'):
+                        prepare(['--bump',level])
+                self.assertEqual(version.read_text(),'2.4.9\n')
+                diff.return_value={'macos/Saver.mm'}
+                prepare(['--bump','patch'])
+                self.assertIn('Carry forward: linux, windows',output.getvalue())
+                prepare([])
+                with self.assertRaisesRegex(SystemExit,'already'):
+                    prepare(['--bump','patch'])
+                self.assertEqual(version.read_text(),'2.4.10\n')
+                for call in git.call_args_list:
+                    self.assertIn(call.args[0],('merge-base','tag','ls-remote'))
+                    if call.args[0]=='tag':self.assertEqual(call.args[1],'--list')
+                for call in gh.call_args_list:self.assertEqual(call.args[:2],('release','view'))
 
     def test_versions(self):
         self.assertEqual(release_jobs(['macos/Saver.mm','VERSION'],'2.0.9','2.0.10'),{'mac'})
         self.assertEqual(release_jobs(['linux/update.cpp','VERSION'],'2.0.2','2.1.0'),ALL)
         with self.assertRaises(ValueError):release_jobs(['VERSION'],'2.0.1','2.0.2')
         with self.assertRaises(ValueError):release_jobs(['linux/main.cpp'],'2.0.1','2.0.0')
-        for bad in ['v1.1.1','2.0.03','../1.2.3','1.2.3-beta']:
+        for bad in ['v1.1.1','2.0.03','../1.2.3','1.2.3-beta','1.2.3０']:
             with self.assertRaises(ValueError):semver(bad)
     def test_reuse(self):
         with tempfile.TemporaryDirectory() as d:
@@ -61,10 +107,59 @@ class Policy(unittest.TestCase):
             self.assertEqual(new['platforms']['windows'],old['platforms']['windows'])
             self.assertIn('2.0.1 Glimlow-x64.msi 2.0.0 ',(folder/'updates.txt').read_text())
             self.assertIn('2.0.1 Glimlow-macOS-universal.pkg 2.0.1 ',(folder/'updates.txt').read_text())
+            win=assemble('2.0.2','c'*40,{'windows'},new,folder)
+            self.assertEqual({k:v['version'] for k,v in win['platforms'].items()},
+                             {'mac':'2.0.1','windows':'2.0.2','linux':'2.0.0'})
+            shared=assemble('2.1.0','d'*40,PRODUCTS,None,folder)
+            self.assertEqual({v['version'] for v in shared['platforms'].values()},{'2.1.0'})
             (folder/PRODUCTS['linux'][0]).write_bytes(b'C'*1024)
             with self.assertRaises(ValueError):assemble('2.0.2','c'*40,{'mac'},old,folder)
             (folder/PRODUCTS['mac'][0]).unlink()
             with self.assertRaises(ValueError):assemble('2.0.2','c'*40,PRODUCTS,None,folder)
+
+    @patch('release.git',return_value='a'*40)
+    @patch('release.gh')
+    @patch('release.metadata')
+    @patch('release.urlopen')
+    def test_live_verification(self,request,metadata,gh,git):
+        bootstrap=CATALOG.read_bytes()
+        with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()):
+            public=Path(directory)
+            for names in PRODUCTS.values():
+                for name in names:(public/name).write_bytes(b'A'*1024)
+            assemble('2.1.0','a'*40,PRODUCTS,None,public)
+            self.assertEqual({path.name for path in upload_files(public)},ASSETS)
+            (public/'unexpected').touch()
+            with self.assertRaisesRegex(ValueError,'public assets'):upload_files(public)
+            (public/'unexpected').unlink()
+
+            def download(*args):
+                if args[0]=='api':return 'a'*40
+                self.assertEqual(args[:2],('release','download'))
+                name=args[args.index('--pattern')+1]
+                shutil.copyfile(public/name,Path(args[-1])/name)
+            gh.side_effect=download
+            def snapshot(_):
+                return {'tag_name':'v2.1.0','assets':[
+                    {'name':name,'digest':'sha256:'+sha(public/name)} for name in ASSETS]}
+            metadata.side_effect=snapshot
+            catalog=(public/'releases.json').read_bytes()
+            html=Path('public/index.html').read_bytes()
+            request.side_effect=[io.BytesIO(catalog),io.BytesIO(html)]
+            verify_live('v2.1.0')
+            with self.assertRaisesRegex(ValueError,'expected tag'):verify_live('v2.0.9')
+            request.side_effect=[io.BytesIO(catalog),io.BytesIO(b'stale')]
+            with self.assertRaisesRegex(ValueError,'Production'):verify_live()
+            # Even a correctly hashed upload must agree with the website's catalog.
+            feed=public/'updates.txt'
+            sums=public/'SHA256SUMS.txt'
+            before=sha(feed)
+            feed.write_bytes(feed.read_bytes().replace(b'2.1.0',b'2.1.1'))
+            sums.write_text(sums.read_text().replace(before,sha(feed)))
+            with self.assertRaisesRegex(ValueError,'updates.txt'):verify_live()
+            (public/PRODUCTS['mac'][0]).write_bytes(b'B'*1024)
+            with self.assertRaisesRegex(ValueError,'Bad public asset'):verify_live()
+        self.assertEqual(CATALOG.read_bytes(),bootstrap)
     def test_preset_assets(self):
         names=re.findall(r'PRESET\((\w+)\)',Path('src/presets.def').read_text())
         buttons=re.findall(r'data-mode="(\d+)"[^>]*>(\w+)</button>',Path('public/index.html').read_text())
@@ -95,8 +190,16 @@ class Policy(unittest.TestCase):
 
     def test_docs(self):
         self.assertEqual(Path('AGENTS.md').read_bytes(),Path('CLAUDE.md').read_bytes())
-        for name in ('AGENTS.md','README.md'):
+        for name in ('AGENTS.md','README.md','docs/releasing.md'):
             text=Path(name).read_text().lower()
-            for word in ('automatically','patch','version','tag','parity','website'):
+            for word in ('automatically','patch','version','tag','website','vmajor.minor.patch'):
                 self.assertIn(word,text)
+            for level in ('major','minor','patch'):
+                self.assertIn('python3 ci/prepare.py --bump '+level,text)
+            if name!='docs/releasing.md':self.assertIn('parity',text)
+            if name!='README.md':
+                for command in ('git tag -a "v$version"','git push origin "refs/tags/v$version"',
+                                'python3 script/release-setup.py','gh run watch "$run_id" --exit-status',
+                                'python3 ci/release.py verify-live --expect-tag','gh run rerun "$run_id"'):
+                    self.assertIn(command,text)
 if __name__=='__main__':unittest.main()

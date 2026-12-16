@@ -41,15 +41,19 @@ def diff(base,head):
     data=subprocess.check_output(['git','diff','--name-only','--no-renames','-z','--no-ext-diff',base,head,'--'],timeout=60)
     return set(data.decode().split('\0'))-{''}
 def semver(text):
-    if not re.fullmatch(r'(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)',text):
+    if not re.fullmatch(r'(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)',text,re.ASCII):
         raise ValueError('Expected a stable three-part version')
     return tuple(map(int,text.split('.')))
 def release_jobs(paths,previous,version):
     before,after=semver(previous),semver(version)
     if after<=before:raise ValueError('Release versions must increase')
-    if after[:2]!=before[:2]:return ALL.copy()
     jobs=classify(paths,True)
     if not jobs & NATIVE:raise ValueError('No application change since the last release')
+    if after[0]!=before[0] and after[1:]!=(0,0):
+        raise ValueError('A new major release must start at MAJOR.0.0')
+    if after[:2]!=before[:2]:
+        if after[2]:raise ValueError('A new minor release must start at MAJOR.MINOR.0')
+        return ALL.copy()
     if jobs & NATIVE==NATIVE:return ALL.copy()
     return jobs
 
@@ -62,6 +66,7 @@ def plan(env,event):
             raise ValueError('Tag must be new and match VERSION')
         git('merge-base','--is-ancestor',head,'origin/main')
         prev=run('gh','api','repos/{owner}/{repo}/releases/latest','--jq','.tag_name')
+        if not prev.startswith('v'):raise ValueError('Unexpected release tag')
         semver(prev.removeprefix('v'))
         if prev=='v'+version:
             if git('rev-parse',prev+'^{commit}')!=head:raise ValueError('Moved tag')

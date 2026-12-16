@@ -54,8 +54,18 @@ Restore your previous screen saver or remove automatic startup before uninstalli
 
 ## Releases and development
 
-All three apps maintain **full feature parity** and share the same major and minor version. An isolated patch may update one platform. The next shared release reunites all three. Each download shows its actual version.
+All three apps maintain **full feature parity**. They share major and minor versions. An isolated patch can update one platform. For example, a Mac-only v2.0.1 keeps Windows and Linux at 2.0.0. A Windows-only v2.0.2 then keeps Mac at 2.0.1 and Linux at 2.0.0. The next shared release reunites all three. Downloads and update checks use the actual version of each installer.
 
-CI runs the checks affected by each change. Website-only changes deploy automatically after checks on main. Pushing a stable `vMAJOR.MINOR.PATCH` tag matching VERSION on main automatically publishes the verified installers and deploys the website once all required checks pass. For a Mac build, the protected job automatically signs the app, screen saver and installer, requests notarization, staples the ticket and verifies Gatekeeper. Unchanged installers retain their original bytes and versions. Failed checks stop publication. Ordinary builds and pull requests run without signing or deployment credentials.
+Use one increasing release number in `VERSION`. Commit the functional changes and fetch tags first. If the file still matches the latest published version, run one command to prepare the next release and commit the changed file.
+
+| Release | When | Example from 2.4.9 |
+| --- | --- | --- |
+| `python3 ci/prepare.py --bump major` | Incompatible changes | 3.0.0 |
+| `python3 ci/prepare.py --bump minor` | Compatible features on all platforms | 2.5.0 |
+| `python3 ci/prepare.py --bump patch` | Compatible bug fixes | 2.4.10 |
+
+If the number is already prepared, just run `python3 ci/prepare.py` to preview the release. The planner compares committed changes with the latest published tag and shows which platforms will build. Website and documentation changes need no version bump.
+
+CI runs the checks affected by each change. Website-only changes deploy automatically after checks on main without a tag. Mixed website and app changes ship with the app release. Pushing a stable `vMAJOR.MINOR.PATCH` tag matching VERSION on main automatically publishes the verified installers and deploys the website once all required checks pass. For a Mac build, the protected job automatically signs the app, screen saver and installer, requests notarization, staples the ticket and verifies Gatekeeper. Unchanged installers retain their original bytes and versions. Failed checks stop publication. Ordinary builds and pull requests run without signing or deployment credentials.
 
 [Build and test instructions](docs/engineering.md) · [Apple signing, deployment and releases](docs/releasing.md) · [MIT license](LICENSE)

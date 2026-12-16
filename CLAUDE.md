@@ -10,11 +10,53 @@ Update README.md, AGENTS.md and CLAUDE.md as part of the change that affects the
 - Keep the updater and website on the same per-platform catalog. Compare numeric versions, validate each download against its named SHA-256 digest, preserve installer type and architecture, and reject downgrades. On Windows explain the MSI upgrade to portable users.
 - Exercise the native catalog test on each OS and verify releases with the procedures in [the engineering guide](docs/engineering.md) and [the signing guide](docs/releasing.md).
 
-## Delivery rules
+## Choose the delivery path
 
-- All applications share major and minor versions. An isolated fix can advance just one platform's patch. The next shared release reunites every platform at one version. Add features to all platforms together.
-- Changes run dependency-aware checks. Combine affected jobs for mixed changes. Uncertain scope requires full verification. A passing website-only change on main deploys automatically without a tag.
-- Pushing a stable vMAJOR.MINOR.PATCH tag matching VERSION on main authorizes automatic publication and deployment once all required checks pass. Never push a release tag for routine validation.
-- Preserve byte-identical, previously verified installers and their actual versions for untouched platforms. Keep Windows upgrade identifiers, ScreenFractal aliases, checksums and stable download names.
-- Only repository admins can push release tags. After Glimlow CI passes, qualified Mac builds are signed and notarized automatically in the tag-only apple-signing environment. Never expose secrets to pull requests, forks or ordinary builds. Keep signing and website credentials in separate environments, pass them only to the consuming step and restrict uploads to explicitly named artifacts.
-- Run `ci/check-secrets.sh` before delivery. Fail closed on any secret finding, rejected notarization, missing ticket or changed checksum. Keep private keys, credentials, local environment files and keychains outside Git, artifacts, logs and public/. Never publish an unsigned Mac release. Verify public downloads against the tested manifest.
+- Documentation alone runs policy and secret checks. Website-only changes, including accompanying docs, deploy automatically after checks pass on `main`. Leave `VERSION` alone and do not tag either case. Verify website deployments with the procedure below.
+- CI combines the affected platforms for mixed changes. A single host fix runs that host's jobs. Shared artwork, unknown scope, scheduled runs and manual validation run the full matrix. Mixed app and website changes wait for a release tag. Use **Glimlow CI** as the required aggregate check.
+- A push of a new stable `vMAJOR.MINOR.PATCH` tag matching `VERSION` on main authorizes automatic publication and deployment after all required checks pass. Only repository admins can push release tags. Never push a release tag for routine validation.
+
+## Prepare the app version
+
+Use one increasing sequence of tags across all platforms. `VERSION` is the build source and contains three numbers without the leading v. On the working branch, commit the functional changes first, then run `git fetch origin --tags`. Compare `cat VERSION` with `gh release view --json tagName --jq .tagName`. If they match apart from the v, bump once using **one** command below. If already advanced, review the pending number and skip the bump.
+
+| Change since the last public tag | Command | Example from 2.4.9 |
+| --- | --- | --- |
+| Major (main) version for incompatible changes, reset minor and patch | `python3 ci/prepare.py --bump major` | 3.0.0 |
+| Minor version for compatible new features on all platforms, reset patch | `python3 ci/prepare.py --bump minor` | 2.5.0 |
+| Patch for compatible bug fixes, preserve major and minor | `python3 ci/prepare.py --bump patch` | 2.4.10 |
+
+- Run `python3 ci/prepare.py` to preview the committed diff from the latest public release. Check the required jobs and installers to carry forward. It never tags or publishes. If you bumped, review `git diff -- VERSION`, then run `git add VERSION` and `git commit -m "Prepare Glimlow $(cat VERSION)"`. Never hand-edit generated version resources or the bootstrap catalog.
+- All applications share major and minor versions. Ship features together. An isolated patch rebuilds affected platforms and preserves the verified bytes, checksums and actual versions of untouched installers. For example, after v2.0.0, a Mac-only v2.0.1 and Windows-only v2.0.2 leave Linux at 2.0.0 and Mac at 2.0.1. A shared fix or v2.1.0 reunites all three. Preserve Windows upgrade identifiers, ScreenFractal aliases and stable download names.
+- Run the relevant tests in [engineering](docs/engineering.md), `python3 ci/test_policy.py`, `python3 tools/shaders.py --check` and `ci/check-secrets.sh`. Review the changes, push the branch and land the tested code on main. Confirm the exact main commit passed **Glimlow CI**. Check both protected environments with `python3 script/release-setup.py` before tagging. Resolve any omissions using [the signing guide](docs/releasing.md).
+
+## Publish a release
+
+From the repository root, set `reviewed_sha` to the full commit ID from the successful main run. Use this block only for an authorized release. Stop if main advanced beyond the reviewed commit or the plan differs from the intended release. For a full release expect linux, mac, web and windows, with nothing carried forward.
+
+```sh
+(
+  set -eu
+  test -z "$(git status --porcelain)"
+  git switch main
+  git pull --ff-only origin main
+  git fetch origin --tags
+  test "$(git rev-parse HEAD)" = "$reviewed_sha"
+  test "$reviewed_sha" = "$(git rev-parse origin/main)"
+  python3 ci/prepare.py
+  python3 script/release-setup.py
+  version=$(cat VERSION)
+  git tag -a "v$version" -m "Glimlow $version"
+  git push origin "refs/tags/v$version"
+)
+```
+
+After the tag checks pass, `.github/workflows/ci.yml` calls `delivery.yml`. For a rebuilt Mac target, the tag-only `apple-signing` environment signs the tested app, saver and PKG, notarizes and staples the installer, then checks Gatekeeper and installation. The `production` job assembles the release, checks SHA-256 digests, stages the site on Vercel, verifies the GitHub draft, publishes it and checks public downloads before promoting the site. It compares production HTML and the catalog and requests rollback on mismatch. A website-only deployment reuses the published catalog and skips signing and app publication.
+
+## Verify or recover
+
+1. Run `gh run list --workflow ci.yml --event push --commit "$(git rev-parse HEAD)" --json databaseId,headBranch,status,conclusion,url`. Select the run for the exact tag or, for a website-only deploy, main. Set `run_id` to its database ID and run `gh run watch "$run_id" --exit-status`. Check delivery as well as **Glimlow CI**.
+2. From the deployed commit run `gh release view "v$(cat VERSION)"` and `python3 ci/release.py verify-live --expect-tag "v$(cat VERSION)"` for a release. For a website-only push use `python3 ci/release.py verify-live`. Check the download selector, per-platform versions and updater against the published assets.
+3. Inspect failures with `gh run view "$run_id" --log-failed` privately. After resolving a transient or credential failure use `gh run rerun "$run_id"` for the **whole** workflow so it recomputes scope. An already public latest tag recovers the site using its existing assets. For a code fix choose a fresh unused version. Never force, move, delete or reuse a release tag.
+
+Keep signing and website credentials in separate protected environments. Expose them only to the consuming step, never to pull requests, forks or ordinary builds. Restrict uploads to explicitly named artifacts. Keep private keys, credentials, local environment files and keychains outside Git, artifacts, logs and public/. Fail closed on any secret finding, rejected notarization, missing ticket or changed checksum. Never publish an unsigned Mac release.

@@ -14,7 +14,8 @@ done
 mkdir -p build-mac/Glimlow.app/Contents/Resources
 iconutil -c icns build-mac/Glimlow.iconset -o build-mac/Glimlow.app/Contents/Resources/Glimlow.icns
 for bundle in Glimlow.app Glimlow.saver; do
-  for arch in arm64 x86_64; do lipo -archs "build-mac/$bundle/Contents/MacOS/Glimlow" | grep -qw "$arch"; done
+  architectures=$(lipo -archs "build-mac/$bundle/Contents/MacOS/Glimlow")
+  for arch in arm64 x86_64; do grep -qw "$arch" <<< "$architectures"; done
   codesign --force --sign - "build-mac/$bundle"
   codesign --verify --strict "build-mac/$bundle"
 done

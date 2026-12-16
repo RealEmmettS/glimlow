@@ -50,22 +50,62 @@ python3 script/release-setup.py
 
 Direct main deployments from Vercel's Git integration are disabled in vercel.json. GitHub stages only public/ and vercel.json. The CLI stages production without assigning its domains, then [promotes that deployment](https://vercel.com/docs/cli/promote) after asset verification. The workflow checks the production HTML and catalog and requests a rollback if either differs.
 
-## Make a release
+## Select the release number
 
-- Set VERSION to the next unused, increasing stable version. All systems share major and minor numbers. For example, after 2.0.0 a Mac fix can ship as 2.0.1 with Windows and Linux still at 2.0.0. A Windows fix can then ship as 2.0.2. A shared 2.1.0 rebuilds every platform. Features must reach all three together.
-- Land the tested code on main. Require **Glimlow CI** as the branch check when configuring branch protection. Use the newest main commit. Only push a matching tag when ready for the release to go public.
-- A website-only change merged to main deploys after its checks without a tag. Mixed app and website changes ship together with the release.
+Every app release uses a single stable `vMAJOR.MINOR.PATCH` tag. All platforms share the first two numbers. The build, installer metadata and updater derive their version from the three numeric components in `VERSION`. Only change that file when preparing an app release. Leave it alone for documentation and website changes.
+
+Start on the working branch with the functional changes committed. Run `git fetch origin --tags`, `gh release view --json tagName --jq .tagName` and `cat VERSION`. If the file still matches the latest public tag apart from its leading v, choose **one** command.
+
+| Change | Command | Example from 2.4.9 |
+| --- | --- | --- |
+| Breaking change | `python3 ci/prepare.py --bump major` | 3.0.0 |
+| Compatible feature, delivered on all platforms | `python3 ci/prepare.py --bump minor` | 2.5.0 |
+| Compatible bug fix | `python3 ci/prepare.py --bump patch` | 2.4.10 |
+
+If already prepared, skip the bump. Run `python3 ci/prepare.py` to preview the release. The planner checks ancestry, version order and local and remote tags. It uses the **committed** changes since the last public release. It never publishes. If the version changed, review `git diff -- VERSION`, run `git add VERSION` and `git commit -m "Prepare Glimlow $(cat VERSION)"`, then rerun the preview.
+
+Major and minor releases select the entire matrix. Patch numbers advance globally even when only one platform changes. A Mac-only v2.0.1 followed by a Windows-only v2.0.2 leaves Mac at 2.0.1 and Linux at 2.0.0. A shared patch or v2.1.0 reunites all platforms. Every release includes the untouched files at their actual versions, verified against the previous catalog. Keep the checked-in v1.1.0 bootstrap catalog intact.
+
+## Run the checks and deploy
+
+1. Run `python3 ci/test_policy.py`, `python3 tools/shaders.py --check`, `ci/check-secrets.sh` and the applicable [platform checks](engineering.md). Check protected deployment settings with `python3 script/release-setup.py`. Correct missing credentials before delivery.
+2. Push and review the branch. Require **Glimlow CI** as the branch check. Land the tested changes on main. Documentation alone runs policy and secret checks. A website-only push to main automatically stages and promotes the site after checks using the latest published catalog. Skip tagging and go directly to verification. Mixed website and native changes ship together with the app release.
+3. For an app release, confirm the exact main commit passed **Glimlow CI**. Set `reviewed_sha` to its full commit ID. Check the preview again on that commit. A full release requires linux, mac, web and windows and no carried-forward platforms. Stop if the plan differs from what was reviewed.
 
 ```sh
-git fetch origin --tags
 git switch main
-git pull --ff-only
-test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" || exit 1
-version=$(cat VERSION)
-git tag -a "v$version" -m "Glimlow $version"
-git push origin "refs/tags/v$version"
+git pull --ff-only origin main
+git fetch origin --tags
+python3 ci/prepare.py
 ```
 
-The tag push authorizes publication. The workflow compares the tagged source with the previous public release. It signs the exact tested Mac bundles, submits the PKG to Apple, staples the accepted ticket, checks Gatekeeper and tests installation. Untouched platforms reuse verified assets at their existing versions. A draft release is checked against all expected digests before publication. The updater and browser use the same per-platform versions. The release is promoted automatically after the checks.
+Only an admin shipping an authorized release should run the next block. The tag push triggers automatic signing, publication and production deployment. Never use a release tag for a test run.
 
-If a job fails, correct missing credentials or a transient service issue and rerun the workflow. If a release is already public, a rerun repairs website promotion using its existing catalog. Never move a published tag. Use a new patch for a code fix. Verify the public downloads separately with `python3 ci/release.py verify` after retrieving the current catalog with `python3 ci/release.py site` in a disposable checkout. Both commands use GitHub CLI. The site command updates public/releases.json in that checkout.
+```sh
+(
+  set -eu
+  test -z "$(git status --porcelain)"
+  test "$(git branch --show-current)" = main
+  test "$(git rev-parse HEAD)" = "$reviewed_sha"
+  test "$reviewed_sha" = "$(git rev-parse origin/main)"
+  python3 script/release-setup.py
+  version=$(cat VERSION)
+  git tag -a "v$version" -m "Glimlow $version"
+  git push origin "refs/tags/v$version"
+)
+```
+
+The tag run compares the source with the last public release. After **Glimlow CI** passes, a Mac rebuild signs the exact tested bundles, notarizes the PKG, staples the ticket, checks Gatekeeper and tests installation. The production job assembles the named files, generates `releases.json`, `updates.txt` and `SHA256SUMS.txt`, scans the output and stages Vercel without assigning domains. It verifies GitHub draft digests, publishes the release, downloads and verifies the public files, then promotes the staged website. It compares the live homepage and catalog with the staged files and requests a rollback on mismatch.
+
+## Verify delivery and recover a failed run
+
+Run from the deployed commit. Find the push for the exact tag or main for a website-only deployment. A commit can have both runs. Set `run_id` to the matching database ID.
+
+```sh
+gh run list --workflow ci.yml --event push --commit "$(git rev-parse HEAD)" --json databaseId,headBranch,status,conclusion,url
+gh run watch "$run_id" --exit-status
+```
+
+For an app release run `gh release view "v$(cat VERSION)"` and `python3 ci/release.py verify-live --expect-tag "v$(cat VERSION)"`. For a website-only push run `python3 ci/release.py verify-live`. This checks the latest GitHub downloads, platform catalog and updater feed where available, plus production HTML and the catalog. The tag option also requires the published source to match the checkout. The verifier uses a temporary directory and leaves the bootstrap file alone. Check the live selector and update offers on each platform.
+
+If delivery fails, inspect `gh run view "$run_id" --log-failed` privately. Correct transient or credential issues and rerun the **whole workflow** with `gh run rerun "$run_id"` so scope is recomputed. If the tag is already the latest public release, the rerun repairs the site using the published catalog without replacing any downloads. Verify again after recovery. Never move, delete or reuse a release tag. Code changes require a fresh, higher version. If a failed tag consumed the planned number, choose the next unused valid number in `VERSION` and run the preview again.

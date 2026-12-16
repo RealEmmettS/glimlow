@@ -115,9 +115,11 @@ if [[ -f "$work/signing.keychain-db" ]]; then
 fi
 if [[ ${1:-} == --release ]]; then
   umask 077
-  printf %s "$APPLE_API_KEY_P8_BASE64" | base64 -D >"$work/AuthKey.p8"
-  xcrun notarytool submit "$out" --key "$work/AuthKey.p8" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID" --wait --timeout 25m --output-format json >"$work/result.json"
-  [[ $(plutil -extract status raw "$work/result.json") == Accepted ]] || { echo 'Apple did not accept the package. Check the submission in notarytool history.' >&2; exit 1; }
+  key="$work/AuthKey_${APPLE_API_KEY_ID}.p8"
+  printf %s "$APPLE_API_KEY_P8_BASE64" | base64 -D >"$key"
+  unset APPLE_API_KEY_P8_BASE64
+  script/notarize.sh "$out" "$key" "$APPLE_API_KEY_ID" "$APPLE_API_ISSUER_ID"
+  rm -f "$key"
   xcrun stapler staple "$out"
   xcrun stapler validate "$out"
   spctl -a -t install -vv "$out"

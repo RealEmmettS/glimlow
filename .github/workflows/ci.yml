@@ -89,7 +89,7 @@ jobs:
       always() && !cancelled() && needs.gate.result == 'success' &&
       github.repository == 'RealEmmettS/glimlow' && github.event_name == 'push' &&
       startsWith(github.ref,'refs/tags/v') && needs.scope.outputs.mode == 'release' && contains(needs.scope.outputs.platforms,'mac')
-    runs-on: macos-15
+    runs-on: macos-26
     environment: apple-signing
     timeout-minutes: 35
     steps:
@@ -100,7 +100,11 @@ jobs:
         with:
           name: mac-development
           path: development
-      - run: tar -xf development/mac-bundles.tar
+      - name: Inspect Apple tooling and unpack the qualified bundles
+        run: |
+          xcodebuild -version
+          xcrun notarytool --version
+          tar -xf development/mac-bundles.tar
       - name: Sign and notarize the tested universal products
         env:
           APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}

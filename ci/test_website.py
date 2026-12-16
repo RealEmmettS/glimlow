@@ -83,11 +83,13 @@ class WebsiteDelivery(TestCase):
     def test_production_poll(self):
         marker = b'{"source":"tested"}'
         tree = website.static_tree(self.current, b'catalog', marker)
-        with patch('website.time.sleep') as sleep, patch('website.urlopen', side_effect=[
+        # Replace only this module's clock. Git subprocess waits also use time.sleep.
+        with patch('website.time') as clock, patch('website.urlopen', side_effect=[
                 OSError('unavailable'), io.BytesIO(b'catalog'), io.BytesIO(b'stale'),
                 io.BytesIO(b'catalog'), io.BytesIO(marker), io.BytesIO(b'new site')]):
+            clock.monotonic.side_effect = [0, 1, 2, 3, 181]
             self.assertTrue(website.wait_for_site(tree))
-            self.assertEqual(sleep.call_count, 2)
+            self.assertEqual(clock.sleep.call_count, 2)
 
     def test_link_rejected(self):
         # Create a link entry in the index without needing OS symlink privileges.

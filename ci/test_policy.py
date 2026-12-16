@@ -6,6 +6,7 @@ from scope import classify,release_jobs,ALL,semver,plan
 from release import assemble,PRODUCTS,ASSETS,CATALOG,sha,upload_files,verify_live
 from prepare import bump,main as prepare
 from test_website import WebsiteDelivery
+from test_notarize import NotaryCommand
 
 class Policy(unittest.TestCase):
     def test_history(self):

@@ -1,6 +1,7 @@
 import json,re,tempfile,unittest
 from pathlib import Path
-from scope import classify,release_jobs,ALL,semver
+from unittest.mock import patch
+from scope import classify,release_jobs,ALL,semver,plan
 from release import assemble,PRODUCTS,validate
 
 class Policy(unittest.TestCase):
@@ -14,6 +15,34 @@ class Policy(unittest.TestCase):
         self.assertEqual(classify(['public/app.js','windows/update.h']),{'web','windows'})
         for paths in [[],['unknown'],['src/art.hlsl'],['ci/scope.py'],['src/presets.def'],['VERSION']]:
             self.assertEqual(classify(paths),ALL)
+    @patch('scope.git',return_value='abc')
+    @patch('scope.diff')
+    def test_automatic_deployment(self,diff,git):
+        event={'before':'old'}
+        env={'GITHUB_EVENT_NAME':'push','GITHUB_SHA':'abc','GITHUB_REF':'refs/heads/main'}
+        diff.return_value={'public/styles.css','README.md'}
+        self.assertEqual(plan(env,event),({'web'},'site',''))
+        self.assertEqual(plan(dict(env,GITHUB_REF='refs/heads/topic'),event),({'web'},'validate',''))
+        self.assertEqual(plan(dict(env,GITHUB_EVENT_NAME='pull_request'),
+                              {'pull_request':{'base':{'sha':'base'},'head':{'sha':'abc'}}}),({'web'},'validate',''))
+        self.assertEqual(plan(env,dict(event,forced=True)),(ALL,'validate',''))
+        diff.return_value={'public/styles.css','linux/update.cpp'}
+        self.assertEqual(plan(env,event),({'web','linux'},'validate',''))
+        diff.return_value={'docs/engineering.md'}
+        self.assertEqual(plan(env,event),(set(),'validate',''))
+        self.assertEqual(plan(dict(env,GITHUB_EVENT_NAME='schedule'),{}),(ALL,'validate',''))
+
+    @patch('scope.git',return_value='abc')
+    @patch('scope.diff',return_value={'VERSION','macos/App.mm'})
+    @patch('scope.run',return_value='v2.0.0')
+    @patch('scope.Path.read_text',return_value='2.0.1')
+    def test_tag_scope(self,*mocks):
+        env={'GITHUB_EVENT_NAME':'push','GITHUB_SHA':'abc','GITHUB_REF':'refs/tags/v2.0.1'}
+        self.assertEqual(plan(env,{}),({'mac'},'release','v2.0.0'))
+        for event in [{'forced':True},{'deleted':True}]:
+            with self.assertRaises(ValueError):plan(env,event)
+        with self.assertRaises(ValueError):plan(dict(env,GITHUB_REF='refs/tags/v2.1.0'),{})
+
     def test_versions(self):
         self.assertEqual(release_jobs(['macos/Saver.mm','VERSION'],'2.0.9','2.0.10'),{'mac'})
         self.assertEqual(release_jobs(['linux/update.cpp','VERSION'],'2.0.2','2.1.0'),ALL)

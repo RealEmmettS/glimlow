@@ -1,0 +1,58 @@
+# Publishing Glimlow
+
+Glimlow's releases use the same Apple credential names as ND-300 and SD-300. The signing and notarization jobs run in Glimlow. GitHub [returns metadata for stored secrets](https://docs.github.com/en/rest/actions/secrets), so the original key exports or replacements are required. Do not copy private keys into this checkout or send them in chat.
+
+## Check what is configured
+
+Use a trusted terminal on a Mac with Python 3.10+, OpenSSL, and the GitHub CLI authenticated to RealEmmettS/glimlow. Run from the repository root.
+
+```sh
+python3 script/release-setup.py
+```
+
+The command checks environment access rules, variables and secret names. Its exit status is nonzero until both environments are populated. It cannot validate the contents of existing GitHub secrets. The release workflow performs that verification.
+
+## Prepare the Apple identities
+
+1. On the Mac used to create the ES Development LLC certificates, open **Keychain Access → My Certificates**. Locate **Developer ID Application** and **Developer ID Installer**. Expand each and confirm a private key appears underneath.
+2. [Export each identity](https://support.apple.com/guide/keychain-access/import-and-export-keychain-items-kyca35961/mac) separately with **File → Export Items**. Save password-protected files such as `Application.p12` and `Installer.p12` in a private folder outside Git. An exported public certificate alone cannot sign.
+3. If the private keys are unavailable, have the Apple Developer team’s Account Holder create [new Developer ID certificates](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) for both roles. Create the signing requests on the Mac where you will install the certificates. Preserve the existing certificates used by other products.
+4. Find the original App Store Connect team API key (`AuthKey_….p8`), key ID and issuer ID. If the key file is lost, use **App Store Connect → Users and Access → Integrations** to [create a replacement team API key](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api) with access to notarization. Keep the download in secure storage.
+5. Substitute the paths below. The helper prompts privately for passwords and IDs. It checks the team, certificate type, expiry and matching private keys locally, then sends the seven values through standard input to GitHub CLI. A new application certificate updates the signing fingerprint.
+
+```sh
+python3 script/release-setup.py --apple ~/Keys/Application.p12 ~/Keys/Installer.p12 ~/Keys/AuthKey_EXAMPLE.p8
+```
+
+The [apple-signing environment](https://github.com/RealEmmettS/glimlow/settings/environments) permits only tags matching `v*`. Variables are `APPLE_SIGNING_IDENTITY` (SHA-1 fingerprint), `APPLE_INSTALLER_SIGNING_IDENTITY` (full Developer ID Installer name) and `APPLE_TEAM_ID`. If the legal identity changes, check those three values before provisioning.
+
+## Connect the production website
+
+The production environment permits main and `v*` tags. Its variables are `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` for the existing Glimlow project. Create an [access token](https://vercel.com/account/tokens) scoped to its Vercel team. Enter it only at the hidden prompt. This stores `VERCEL_TOKEN` in GitHub's production environment.
+
+```sh
+python3 script/release-setup.py --vercel
+python3 script/release-setup.py
+```
+
+Direct main deployments from Vercel's Git integration are disabled in vercel.json. GitHub stages only public/ and vercel.json. The CLI stages production without assigning its domains, then [promotes that deployment](https://vercel.com/docs/cli/promote) after asset verification. The workflow checks the production HTML and catalog and requests a rollback if either differs.
+
+## Make a release
+
+- Set VERSION to the next unused, increasing stable version. All systems share major and minor numbers. For example, after 2.0.0 a Mac fix can ship as 2.0.1 with Windows and Linux still at 2.0.0. A Windows fix can then ship as 2.0.2. A shared 2.1.0 rebuilds every platform. Features must reach all three together.
+- Land the tested code on main. Require **Glimlow CI** as the branch check when configuring branch protection. Use the newest main commit. Only push a matching tag when ready for the release to go public.
+- A website-only change merged to main deploys after its checks without a tag. Mixed app and website changes ship together with the release.
+
+```sh
+git fetch origin --tags
+git switch main
+git pull --ff-only
+test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" || exit 1
+version=$(cat VERSION)
+git tag -a "v$version" -m "Glimlow $version"
+git push origin "refs/tags/v$version"
+```
+
+The tag push authorizes publication. The workflow compares the tagged source with the previous public release. It signs the exact tested Mac bundles, submits the PKG to Apple, staples the accepted ticket, checks Gatekeeper and tests installation. Untouched platforms reuse verified assets at their existing versions. A draft release is checked against all expected digests before publication. The updater and browser use the same per-platform versions. The release is promoted automatically after the checks.
+
+If a job fails, correct missing credentials or a transient service issue and rerun the workflow. If a release is already public, a rerun repairs website promotion using its existing catalog. Never move a published tag. Use a new patch for a code fix. Verify the public downloads separately with `python3 ci/release.py verify` after retrieving the current catalog with `python3 ci/release.py site` in a disposable checkout. Both commands use GitHub CLI. The site command updates public/releases.json in that checkout.

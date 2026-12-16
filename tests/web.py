@@ -1,4 +1,4 @@
-"""Cross-browser checks against a static build, with a synthetic six-platform download fixture."""
+"""Cross-browser checks against a static build, with all published installer combinations."""
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from functools import partial
 from pathlib import Path
@@ -84,6 +84,20 @@ with sync_playwright() as p:
                         compare(index+1,b''.join(raw[r*768:(r+1)*768] for r in reversed(range(108))))
             assert not errors,errors
             page.close()
+        page=browser.new_page(reduced_motion='reduce')
+        page.add_init_script("""Object.defineProperty(navigator,'userAgentData',{value:{
+            mobile:false,platform:'Linux',getHighEntropyValues:async()=>({architecture:'arm',bitness:'64'})
+        }});""")
+        page.route('**/releases.json',lambda r:r.fulfill(json=catalog))
+        page.goto(base)
+        page.wait_for_function("document.querySelector('[data-download]').href.endsWith('arm64.AppImage')")
+        page.unroute('**/releases.json')
+        page.route('**/releases.json',lambda r:r.fulfill(status=503,body='offline'))
+        page.reload()
+        page.locator('[data-download]').first.click()
+        assert page.locator('#downloads').is_visible() and page.locator('#chosen').is_hidden()
+        assert page.locator('#downloads a.text-action').get_attribute('href').endswith('/releases')
+        page.close()
         page=browser.new_page()
         page.goto(base+'?screenshot=1&p=0.25')
         page.wait_for_selector('#screenshot-ready')

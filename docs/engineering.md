@@ -1,39 +1,65 @@
 # How Glimlow works
 
-The C++20 app and Windows screen saver share the same Win32 host and Direct3D 11 renderer. The executable contains the compiled HLSL shaders. Installation also puts a copy with the `.scr` extension in System32 so Windows can discover it.
+All desktop hosts use C++20. The platform boundary covers windowing, graphics presentation, power events, installer integration and system settings. No web runtime is required on the desktop.
 
-## From one shape to the next
+## One artwork source
 
-Each pixel starts with a position on the image plane. At each iteration, the shader updates that position using the weighted sum of three maps.
+The preset registry in `src/presets.def` controls ordering. The first three maps act on a common orbit. Silk inverts a softened folded point about a circle. Prism folds a point into a wedge and rotates it. Abyss iterates a quadratic Julia map. Bloom follows Newton iteration toward the four roots of a rotating complex number. Ember explores a folded Burning Ship escape set. Echo uses the previous complex point in a Phoenix recurrence.
 
-- Silk inverts a softened, folded point about a circle.
-- Prism folds a point into a wedge, then rotates and scales it.
-- Abyss follows the quadratic Julia map, squaring a complex number and adding a slowly changing constant.
+The native hosts share the clocks in `src/scene.h` and the bounded transition state in `src/journey.h`. F advances the target even during an interrupted blend. Each display samples its current mixture before blending for 2.6 seconds. In automatic mode the first F advances from the dominant style on the primary display. Each style normally develops for about six minutes before a three-minute morph. Screen offsets and double-precision phase reduction keep clocks distinct over long sessions.
 
-All active maps act on the **same orbit**. As their weights change, each step changes the input to the next. Distance to a ring, hexagonal contour, or Julia orbit trap determines the illumination. The GPU draws a single triangle per view. There is no previous-frame texture. Separate compiled shaders let the GPU skip the maps with zero weight.
+Edit `src/art.hlsl`, then run `python3 tools/shaders.py`. Windows compiles HLSL with FXC. The translator emits Metal and desktop GLSL headers at build time, plus checked-in WebGL and preset files for the static site. Keep the shader within the supported subset. Compare six reference frames on every renderer with `tests/visual.py`. It checks mean and 95th-percentile deviation in spatial color averages because individual escape-time pixels can vary across GPUs. Review motion before replacing a reference.
 
-A style develops for roughly six minutes, then morphs for about three minutes. Independent clocks change each display's composition, timing and color. To avoid precision loss over long sessions the CPU reduces each clock to a bounded phase in double precision. Shuffling samples the current weights, picks a different dominant map and moves there over 2.6 seconds. An interrupted shuffle starts from that exact mixture.
+## macOS
 
-## Measurements
+Use Xcode with the macOS SDK, CMake 3.23+ and Python 3.10+. The local build targets macOS 13+, arm64 and x86_64. It uses AppKit, Metal, IOKit and a separate ScreenSaverView plug-in.
 
-These are development measurements on Windows 11, Intel Core Ultra 7 155H and Intel Arc integrated graphics. Each offscreen trial timed 300 frames after 30 warmup frames. Each view was 1920 × 1080. GPU timestamps include the draws for all views in the trial. The 30 fps cap gives each frame 33.3 ms. This test advances the scene clock faster than real time to sample more shapes.
+```sh
+script/build-macos.sh
+script/build_and_run.sh --smoke-test
+python3 tests/visual.py
+build-mac/GlimlowLab
+script/package-macos.sh
+```
 
-| Shader | One view median | Two views median | Two views 95th percentile |
-| --- | ---: | ---: | ---: |
-| Silk | 1.05 ms | 6.17 ms | 8.86 ms |
-| Prism | 1.16 ms | 2.44 ms | 7.37 ms |
-| Abyss | 2.72 ms | 10.53 ms | 13.29 ms |
-| Silk to Prism | 2.46 ms | 10.74 ms | 12.59 ms |
-| Prism to Abyss | 4.31 ms | 11.28 ms | 17.14 ms |
-| Abyss to Silk | 4.24 ms | 6.72 ms | 14.38 ms |
+The smoke test needs an unlocked visible session. It exercises fullscreen and rapid style changes on all displays, then quits. The saver test loads preview and full-size views, resizes them and exercises start, stop and restart without selecting a system screen saver. The local PKG uses ad-hoc app and saver signatures and has no Developer ID installer signature. Only the protected signing job creates public Mac installers. See [signing and release setup](releasing.md).
 
-The harness produced 29.95–29.99 fps, excluding window composition and presentation. A separate six-second sample of the desktop app during development, driving 1920 × 1080 and 2560 × 1600 displays, used 0.19% of total CPU and about 137 MiB of working memory. Other applications, power modes, display routing, and clock speeds affect performance.
+The app requests System Events access only after Use Glimlow or Restore Previous. It reads back the selection and opens System Settings for a manual choice if macOS cannot confirm it. The idle interval remains in Lock Screen. The app remembers the previous selection and never overwrites a different, newly selected saver during restore.
 
-The live renderer caps shading at about 2.07 million pixels per display, keeps the physical aspect ratio, and uses measured GPU time to adjust the resolution with hysteresis. It pauses on minimize, session lock, suspend, and display-off notifications. The Windows preview is limited to 15 fps.
+### Apple M6 measurements
 
-## Build from source
+Each 1080p result below sums Metal GPU time for two views. GlimlowLab rendered 30 warmup frames followed by 300 samples per row. These measurements exclude display composition.
 
-Install Visual Studio 2022 or 2026 with Desktop development with C++, CMake tools and the Windows SDK including FXC. Run these commands from the repository root in PowerShell.
+| Preset | Median | 95th percentile |
+| --- | ---: | ---: |
+| Silk | 2.048 ms | 2.269 ms |
+| Prism | 2.048 ms | 2.151 ms |
+| Abyss | 2.927 ms | 3.101 ms |
+| Bloom | 1.486 ms | 1.702 ms |
+| Ember | 1.191 ms | 1.330 ms |
+| Echo | 0.857 ms | 0.954 ms |
+| Rapid transitions | 2.590 ms | 4.374 ms |
+
+A separate unlocked run recorded 492 draws across two displays in 8.16 seconds. That is about 30 draws per second per display. A locked session produced zero frames and no display wake assertion.
+
+## Linux
+
+Use the native x64 or ARM64 host. The Debian 12 and Fedora 43 jobs in [linux.yml](../.github/workflows/linux.yml) list the complete build and runtime packages. Install CMake, Python 3.10+, a C++20 compiler, pkg-config and development packages for GTK 4, libcurl, libepoxy, libX11, libXss and Wayland including its protocols and scanner. Build RPMs on Fedora to use its libcurl ABI. Use Debian for DEB and AppImage.
+
+```sh
+cmake -S . -B build-linux -DCMAKE_BUILD_TYPE=Release
+cmake --build build-linux --parallel
+ctest --test-dir build-linux --output-on-failure
+build-linux/glimlow --smoke-test
+script/package-linux.sh          # Debian and portable AppImage
+# On a separate Fedora build use script/package-linux.sh --rpm
+```
+
+GTK presents the GL scene through X11 or Wayland. Automatic playback creates a per-user XDG autostart file and starts the watcher immediately. It uses ext-idle-notify, Mutter idle information or XScreenSaver. Removing the entry stops the watcher. Some compositors reserve idle handling or fullscreen placement. Use the desktop's own idle configuration with `glimlow --saver` in that case. XScreenSaver can embed `glimlow --root` in its own GLX window. Glimlow never replaces the session locker.
+
+## Windows
+
+Install Visual Studio 2022 or 2026 with Desktop development with C++, CMake tools and the Windows SDK including FXC. Catalog tests require Python 3.10+. Run these commands from the repository root in PowerShell.
 
 ```powershell
 .\build.ps1 -Package
@@ -41,7 +67,7 @@ Install Visual Studio 2022 or 2026 with Desktop development with C++, CMake tool
 .\build\Release\PreviewCheck.exe "$PWD\dist\Glimlow.scr"
 ```
 
-The package step downloads WiX 3.14.1 into the ignored `.tools` directory and checks its SHA-256. To use an existing toolset, pass `-WixBin` with the folder containing candle.exe and light.exe. Outputs are in `dist`. The GitHub Windows workflow runs installation, upgrade from the checksum-verified Screen Fractal 1.0.1 MSI, repair and removal in a disposable VM. The installer test intentionally removes the screen saver file to exercise repair and is restricted to hosted runners.
+The package step downloads WiX 3.14.1 into the ignored `.tools` directory and checks its SHA-256. To use an existing toolset, pass `-WixBin` with the folder containing candle.exe and light.exe. Outputs are in `dist`. The GitHub Windows workflow runs installation, upgrade from the checksum-verified Screen Fractal 1.0.1 and Glimlow 1.1.0 MSIs, repair and removal in a disposable VM. The installer test intentionally removes the screen saver file to exercise repair and is restricted to hosted runners.
 
 ## Local graphics tests
 
@@ -62,19 +88,41 @@ To record 15 seconds of the default scene using FFmpeg, run the following comman
 ffmpeg -f rawvideo -pixel_format rgba -video_size 1280x720 -framerate 30 -i build\preview.rgba -c:v libx264 -crf 18 -pix_fmt yuv420p build\preview.mp4
 ```
 
-After the filename, arguments are width, height, mode, starting time in seconds, frame count, seconds per frame, and display index. Modes 0–3 follow the keyboard controls. The raw output contains only the artwork.
+After the filename, arguments are width, height, mode, starting time in seconds, frame count, seconds per frame, and display index. Modes 0–6 follow the keyboard controls. The raw output contains only the artwork.
 
 ## Upgrade compatibility
 
 The Glimlow installer keeps the previous UpgradeCode and the installed `System32\ScreenFractal.scr` path. Windows stores that path in each user's profile. The screensaver resource, program name, and Start menu shortcut all say Glimlow. The app now installs under `Program Files\Glimlow` with a new component GUID.
 
-## Website
+### Historical Windows 1.1 measurements
 
-The repository root contains `vercel.json`. It serves only `public/` and skips installation and compilation. The website needs no API keys, package manager, or Windows build. For a local preview, run `python -m http.server 8124 --bind 127.0.0.1 --directory public` from the repository root and open [localhost](http://127.0.0.1:8124/). The shader loads over HTTP.
+These are development measurements on Windows 11, Intel Core Ultra 7 155H and Intel Arc integrated graphics. Each offscreen trial timed 300 frames after 30 warmup frames. Each view was 1920 × 1080. GPU timestamps include the draws for all views in the trial. The 30 fps cap gives each frame 33.3 ms. This test advances the scene clock faster than real time to sample more shapes.
 
-- `camera.js` opens with a 5.2-second camera move through two counter-rotating glass rings. Both use one image. A temporary canvas traces logarithmic spirals around the moving center, then disappears with the rings. Click, scroll, or press a key to skip. Reduced motion skips the opening, disables automatic playback, and switches to a normal page layout.
-- `demo.js` and `field.frag` mirror the primary display's clocks and orbit from `src/scene.h` and `src/art.hlsl`. Check both versions together when changing the math. The interactive preview uses WebGL 2 and falls back to local recordings on unsupported browsers.
-- `app.js` handles the scroll transitions, playback, and dimming preview. To inspect each chapter without animation, use `?screenshot=1&p=0` and change `p` to `0.25`, `0.5`, `0.75`, or `1`.
-- The download links follow the latest GitHub release. Keep the filenames `Glimlow-x64.msi`, `Glimlow.exe`, and `SHA256SUMS.txt` stable across releases. The package script also creates identical copies under the three old ScreenFractal filenames for existing download links. Publish those alongside the Glimlow files.
+| Shader | One view median | Two views median | Two views 95th percentile |
+| --- | ---: | ---: | ---: |
+| Silk | 1.05 ms | 6.17 ms | 8.86 ms |
+| Prism | 1.16 ms | 2.44 ms | 7.37 ms |
+| Abyss | 2.72 ms | 10.53 ms | 13.29 ms |
+| Silk to Prism | 2.46 ms | 10.74 ms | 12.59 ms |
+| Prism to Abyss | 4.31 ms | 11.28 ms | 17.14 ms |
+| Abyss to Silk | 4.24 ms | 6.72 ms | 14.38 ms |
+
+The harness produced 29.95–29.99 fps, excluding window composition and presentation. A separate six-second sample of the desktop app during development, driving 1920 × 1080 and 2560 × 1600 displays, used 0.19% of total CPU and about 137 MiB of working memory. Other applications, power modes, display routing, and clock speeds affect performance.
+
+## Website and CI
+
+Run `python3 -m http.server 8124 --bind 127.0.0.1 --directory public` from the repository root and open [localhost](http://127.0.0.1:8124/). Use `?screenshot=1&p=0.25` to inspect the demo chapter. Reduced motion skips the introduction. The WebGL 2 demo falls back to local recordings. The checked-in bootstrap catalog only offers published Windows 1.1.0 files. Deployment uses the verified release catalog. The selector exposes only valid OS, CPU and format combinations. With a complete test set, releases.json and SHA256SUMS.txt in dist/, use `python3 script/preview.py` to try local downloads on the same port. This checks every file and serves an isolated copy over loopback.
+
+```sh
+python3 ci/test_policy.py
+python3 tools/shaders.py --check
+python3 -m pip install playwright==1.66.0
+python3 -m playwright install chromium firefox webkit
+python3 tests/web.py
+```
+
+The browser suite simulates all download targets and mobile browsers, exercises the keyboard and checks rendered output. Native CTest uses the actual publishing code to generate isolated patch catalogs, then verifies every update choice with the same C++ parser used by all apps. Downloading and launching an installer require user confirmation. Each updater checks SHA-256 over the exact downloaded bytes. The Mac also checks Gatekeeper. On Linux, an AppImage replacement uses a same-filesystem rename.
+
+`ci/scope.py` selects the union of changed consumers. Documentation runs policy checks. Web-only changes run the browser suite. An isolated platform change runs that platform. Shared artwork, unknown inputs, changed CI policy, scheduled runs and manual runs select the full matrix. GitHub Actions checks installation, legacy Windows upgrades, repair, removal, native Mac saver loading, Debian and Fedora packages, AppImage extraction, X11 and Wayland. The weekly run also exercises 18,000 accelerated Metal frames. The aggregate Glimlow CI check verifies expected skips and fails if a required job failed or was skipped. Publication and deployment are described in [the release guide](releasing.md).
 
 [Return to Glimlow](../README.md)

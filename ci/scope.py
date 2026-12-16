@@ -20,7 +20,7 @@ def consumers(name):
     if name in WINDOWS or name.startswith(('windows/','installer/')):return {'windows'}
     if name.startswith(('macos/','.codex/')) or name in ('script/build_and_run.sh','script/build-macos.sh','script/package-macos.sh'):return {'mac'}
     if name.startswith('linux/') or name=='script/package-linux.sh':return {'linux'}
-    if name.startswith('public/') or name in ('vercel.json','tools/build_wordmark.py','tests/web.py'):return {'web'}
+    if name.startswith('public/') or name in ('vercel.json','tools/build_wordmark.py','tests/web.py','script/preview.py'):return {'web'}
     if name=='script/capture.sh':return {'mac','web'}
     if name==".github/workflows/macos.yml":return {"mac"}
     for key in NATIVE:

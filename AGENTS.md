@@ -4,6 +4,12 @@ Keep the native Windows, macOS and Linux applications in full feature parity. Us
 
 Update README.md, AGENTS.md and CLAUDE.md as part of the change that affects them. Keep AGENTS.md and CLAUDE.md identical. Update the browser demo, accessible controls, fallback recordings and tests for every new preset. Regenerate browser shaders with `python3 tools/shaders.py`. Test interrupted transitions and inspect motion on real hardware.
 
+## Settings and updates
+
+- Keep C available in the desktop app. Provide a visible update check, explicit consent before installation, automatic saver setup, timing controls and removal or restore. Use system settings when the desktop requires a user choice. Do not change lock or password policy.
+- Keep the updater and website on the same per-platform catalog. Compare numeric versions, validate each download against its named SHA-256 digest, preserve installer type and architecture, and reject downgrades. On Windows explain the MSI upgrade to portable users.
+- Exercise the native catalog test on each OS and verify releases with the procedures in [the engineering guide](docs/engineering.md) and [the signing guide](docs/releasing.md).
+
 ## Delivery rules
 
 - All applications share major and minor versions. An isolated fix can advance just one platform's patch. The next shared release reunites every platform at one version. Add features to all platforms together.

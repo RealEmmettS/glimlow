@@ -13,18 +13,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 root="$work/root"
 DESTDIR="$root" cmake --install build-linux --prefix /usr
-mkdir "$root/DEBIAN"
-cat > "$root/DEBIAN/control" <<END
-Package: glimlow
-Version: $version
-Section: graphics
-Priority: optional
-Architecture: $deb
-Maintainer: Emmett Shaughnessy <RealEmmettS@users.noreply.github.com>
-Depends: libgtk-4-1 (>= 4.8), libepoxy0, libcurl4 (>= 7.85), libx11-6, libxss1, libwayland-client0, libstdc++6, libgl1
-Description: Evolving mathematical artwork and screen saver
-END
-dpkg-deb --root-owner-group --build "$root" "$out.deb"
+if [[ ${1:-} == --rpm ]]; then
 cat > "$work/glimlow.spec" <<END
 Name: glimlow
 Version: $version
@@ -45,6 +34,20 @@ cp -a $root/usr %{buildroot}/
 END
 rpmbuild -bb --define "_topdir $work/rpm" --define 'debug_package %{nil}' "$work/glimlow.spec"
 cp "$work"/rpm/RPMS/*/glimlow-*.rpm "$out.rpm"
+exit 0
+fi
+mkdir "$root/DEBIAN"
+cat > "$root/DEBIAN/control" <<END
+Package: glimlow
+Version: $version
+Section: graphics
+Priority: optional
+Architecture: $deb
+Maintainer: Emmett Shaughnessy <RealEmmettS@users.noreply.github.com>
+Depends: libgtk-4-1 (>= 4.8), libepoxy0, libcurl4 (>= 7.85), libx11-6, libxss1, libwayland-client0, libstdc++6, libgl1
+Description: Evolving mathematical artwork and screen saver
+END
+dpkg-deb --root-owner-group --build "$root" "$out.deb"
 dir="$work/AppDir"
 mkdir -p "$dir/lib"
 cp -a "$root/usr" "$dir"

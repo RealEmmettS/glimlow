@@ -95,6 +95,9 @@ jobs:
           : "${VERCEL_TOKEN:?Configure the production environment}" "${VERCEL_PROJECT_ID:?}" "${VERCEL_ORG_ID:?}"
           npm install --prefix "$RUNNER_TEMP/vercel" --no-audit --no-fund vercel@69.2.0
           echo "$RUNNER_TEMP/vercel/node_modules/.bin" >> "$GITHUB_PATH"
+          mkdir "$RUNNER_TEMP/site"
+          cp -R public vercel.json "$RUNNER_TEMP/site/"
+          cd "$RUNNER_TEMP/site"
           url=$("$RUNNER_TEMP/vercel/node_modules/.bin/vercel" deploy --prod --skip-domain --yes --token "$VERCEL_TOKEN")
           [[ "$url" =~ ^https://[A-Za-z0-9.-]+\.vercel\.app$ ]]
           echo "url=$url" >> "$GITHUB_OUTPUT"

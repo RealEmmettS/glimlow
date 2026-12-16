@@ -16,7 +16,7 @@ jobs:
       - name: Native build prerequisites
         run: |
           apt-get update -qq
-          apt-get install --no-install-recommends -y -qq build-essential cmake python3 pkg-config libgtk-4-dev libcurl4-openssl-dev libepoxy-dev libxss-dev wayland-protocols libwayland-dev libgl1-mesa-dri libgl1 libegl1 xvfb xauth dbus-x11 weston rpm squashfs-tools curl ca-certificates
+          apt-get install --no-install-recommends -y -qq build-essential cmake python3 pkg-config libgtk-4-dev libcurl4-openssl-dev libepoxy-dev libxss-dev wayland-protocols libwayland-dev libgl1-mesa-dri libgl1 libegl1 xvfb xauth dbus-x11 weston squashfs-tools curl ca-certificates
       - run: |
           cmake -S . -B build-linux -DCMAKE_BUILD_TYPE=Release
           cmake --build build-linux --parallel 3
@@ -34,7 +34,6 @@ jobs:
           for _ in {1..30}; do test -S "$XDG_RUNTIME_DIR/wayland-0" && break; sleep .2; done
           GDK_BACKEND=wayland dbus-run-session -- glimlow --smoke-test
           dpkg -r glimlow
-          rpm -qp --requires dist/*.rpm
           dbus-run-session -- xvfb-run -a dist/*.AppImage --appimage-extract-and-run --smoke-test
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -42,7 +41,6 @@ jobs:
           path: dist/*
 
   fedora:
-    needs: linux
     strategy:
       fail-fast: false
       matrix:
@@ -51,11 +49,25 @@ jobs:
     container: fedora:43
     timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: linux-${{ matrix.runner }}
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - run: |
-          dnf -y -q install ./*.rpm xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers dbus-daemon
-          LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=gl dbus-run-session -- xvfb-run -a glimlow --smoke-test
+          dnf -y -q install gcc-c++ cmake python3 pkgconf-pkg-config gtk4-devel libcurl-devel libepoxy-devel libXScrnSaver-devel wayland-devel wayland-protocols-devel rpm-build
+          cmake -S . -B build-linux -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-linux --parallel 3
+          ctest --test-dir build-linux --output-on-failure
+          script/package-linux.sh --rpm
+      - run: |
+          dnf -y -q install ./dist/*.rpm xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers dbus-daemon
+          export XDG_RUNTIME_DIR=$(mktemp -d) DISPLAY=:98 LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=gl
+          Xvfb :98 -screen 0 1024x768x24 -nolisten tcp &
+          for _ in {1..30}; do test -S /tmp/.X11-unix/X98 && break; sleep .2; done
+          dbus-run-session -- glimlow --smoke-test
+          dbus-run-session -- glimlow --check-art
+          python3 tests/visual.py
           rpm -e glimlow
           test ! -e /usr/bin/glimlow
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: linux-rpm-${{ matrix.runner }}
+          path: dist/*.rpm
+          if-no-files-found: error

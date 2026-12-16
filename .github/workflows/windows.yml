@@ -1,5 +1,5 @@
 name: Windows installer
-on: [push, workflow_dispatch]
+on: workflow_call
 permissions:
   contents: read
 jobs:

@@ -9,3 +9,7 @@ add_custom_command(OUTPUT idle.h idle.c
     COMMAND ${SCANNER} private-code ${IDLE_XML} idle.c VERBATIM)
 add_executable(glimlow linux/main.cpp linux/idle.cpp linux/update.cpp linux/xsaver.cpp idle.h idle.c "${CMAKE_CURRENT_BINARY_DIR}/glsl.h")
 target_link_libraries(glimlow PRIVATE PkgConfig::GTK)
+install(TARGETS glimlow DESTINATION bin)
+install(FILES linux/glimlow.desktop DESTINATION share/applications)
+install(FILES docs/icon.png DESTINATION share/icons/hicolor/256x256/apps RENAME glimlow.png)
+install(FILES LICENSE DESTINATION share/doc/glimlow)

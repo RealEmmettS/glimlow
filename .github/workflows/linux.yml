@@ -1,5 +1,5 @@
 name: Linux qualification
-on: [push, workflow_dispatch]
+on: workflow_call
 permissions:
   contents: read
 jobs:
@@ -9,6 +9,7 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
     container: debian:bookworm
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -23,13 +24,14 @@ jobs:
           script/package-linux.sh
       - shell: bash
         run: |
-          export XDG_RUNTIME_DIR=$(mktemp -d) LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=gl
+          XDG_RUNTIME_DIR=$(mktemp -d)
+          export XDG_RUNTIME_DIR LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=gl
           dpkg -i dist/*.deb
           dbus-run-session -- xvfb-run -a glimlow --smoke-test
           dbus-run-session -- xvfb-run -a glimlow --check-art
           python3 tests/visual.py
           weston --backend=headless-backend.so --socket=wayland-0 --idle-time=0 >weston.log 2>&1 &
-          for n in {1..30}; do test -S "$XDG_RUNTIME_DIR/wayland-0" && break; sleep .2; done
+          for _ in {1..30}; do test -S "$XDG_RUNTIME_DIR/wayland-0" && break; sleep .2; done
           GDK_BACKEND=wayland dbus-run-session -- glimlow --smoke-test
           dpkg -r glimlow
           rpm -qp --requires dist/*.rpm
@@ -38,3 +40,22 @@ jobs:
         with:
           name: linux-${{ matrix.runner }}
           path: dist/*
+
+  fedora:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    container: fedora:43
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: linux-${{ matrix.runner }}
+      - run: |
+          dnf -y -q install ./*.rpm xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers dbus-daemon
+          LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=gl dbus-run-session -- xvfb-run -a glimlow --smoke-test
+          rpm -e glimlow
+          test ! -e /usr/bin/glimlow

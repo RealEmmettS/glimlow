@@ -1,0 +1,94 @@
+name: Glimlow
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 8 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') && github.ref != 'refs/heads/main' }}
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      web: ${{ steps.plan.outputs.web }}
+      windows: ${{ steps.plan.outputs.windows }}
+      mac: ${{ steps.plan.outputs.mac }}
+      linux: ${{ steps.plan.outputs.linux }}
+      mode: ${{ steps.plan.outputs.mode }}
+      previous: ${{ steps.plan.outputs.previous }}
+      platforms: ${{ steps.plan.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 ci/test_policy.py
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ci/scope.py
+  windows:
+    needs: scope
+    if: needs.scope.outputs.windows == 'true'
+    uses: ./.github/workflows/windows.yml
+  mac:
+    needs: scope
+    if: needs.scope.outputs.mac == 'true'
+    uses: ./.github/workflows/macos.yml
+  linux:
+    needs: scope
+    if: needs.scope.outputs.linux == 'true'
+    uses: ./.github/workflows/linux.yml
+  web:
+    needs: scope
+    if: needs.scope.outputs.web == 'true'
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright/python:v1.66.0-noble
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - run: |
+          pip install --quiet playwright==1.66.0
+          python tools/shaders.py --check
+          python tests/web.py
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: browser-evidence
+          path: build/*.png
+  gate:
+    name: Glimlow CI
+    needs: [scope, windows, mac, linux, web]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json,os
+          jobs=json.loads(os.environ['RESULTS'])
+          if jobs['scope']['result']!='success':raise SystemExit('Scope failed')
+          for key in ('windows','mac','linux','web'):
+              expected={'true':'success','false':'skipped'}[jobs['scope']['outputs'][key]]
+              actual=jobs[key]['result']
+              print(key, actual, 'expected', expected)
+              if actual!=expected:raise SystemExit(1)
+          PY
+  delivery:
+    needs: [scope, gate]
+    if: always() && needs.gate.result == 'success' && needs.scope.outputs.mode != 'validate' && github.event_name == 'push'
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/delivery.yml
+    with:
+      mode: ${{ needs.scope.outputs.mode }}
+      platforms: ${{ needs.scope.outputs.platforms }}
+      previous: ${{ needs.scope.outputs.previous }}

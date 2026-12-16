@@ -1,60 +1,61 @@
 <p align="center"><img src="docs/icon.png" width="90" alt=""></p>
 <h1 align="center">Glimlow</h1>
-<p align="center"><strong>Slowly evolving art for the Windows PC you leave on.</strong></p>
-<p align="center">
-  <a href="https://github.com/RealEmmettS/glimlow/releases/latest/download/Glimlow-x64.msi"><strong>Download the latest Windows installer</strong></a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/RealEmmettS/glimlow/releases/download/v1.1.0/Glimlow-x64.msi">Version 1.1.0 MSI</a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/RealEmmettS/glimlow/releases/latest">Release notes</a>
-</p>
 
-![Teal threads of Silk, violet geometry of Prism and the gold-edged spirals of Abyss](docs/gallery.jpg)
+**Slowly evolving art for every display.** Open Glimlow in a window, fill every monitor, or let it start when you leave your desk. Each display gets its own composition, colors and rhythm. Rendering runs offline. Glimlow only contacts GitHub when you check for an update or choose to download one.
 
-Leave your PC running a build, hosting a remote session, or playing music. Glimlow fills each monitor with its own slowly changing pattern. The controls disappear in fullscreen, and the artwork dims as the room goes quiet.
+[Try the interactive demo](https://glimlow.vercel.app) · [Latest published downloads and checksums](https://github.com/RealEmmettS/glimlow/releases/latest) · [Release history](https://github.com/RealEmmettS/glimlow/releases)
 
-**Watch the shapes change.** Threads of light fold into glassy tiles, curl into spirals, and stretch back into silk. Your GPU draws every frame from a changing equation. Even as familiar shapes return, the palette, viewpoint, and fine details keep moving. Everything runs offline.
+![Silk, Prism and Abyss](docs/gallery.jpg)
 
-[Download a 36-second time-lapse of the evolution](https://github.com/RealEmmettS/glimlow/releases/download/v1.1.0/Evolution.mp4) or see the real pace in three 15-second clips — [Silk](https://github.com/RealEmmettS/glimlow/releases/download/v1.1.0/Silk.mp4) · [Prism](https://github.com/RealEmmettS/glimlow/releases/download/v1.1.0/Prism.mp4) · [Abyss](https://github.com/RealEmmettS/glimlow/releases/download/v1.1.0/Abyss.mp4).
+## Installation
 
-## Install on Windows
+This branch describes Glimlow 2.0. The release page lists the installers already published. The website recommends an installer for your device. Use **Other downloads** to choose another operating system, architecture or format.
 
-You need **Windows 10 version 1703 or later, or Windows 11**, a 64-bit x64 PC, and a Direct3D 11 graphics driver with feature level 10 or higher.
+| Platform | Installer | System requirements |
+| --- | --- | --- |
+| Windows | Glimlow-x64.msi or portable Glimlow.exe | Windows 10 version 1703 or later, or Windows 11 x64. Direct3D 11, feature level 10 or higher |
+| macOS | Glimlow-macOS-universal.pkg | macOS 13 or later, Apple Silicon or Intel, Metal |
+| Linux | DEB, RPM or AppImage for x64 and ARM64 | A modern X11 or Wayland desktop with OpenGL 3.3. GTK 4.8+ for native packages |
 
-1. Download [Glimlow-x64.msi](https://github.com/RealEmmettS/glimlow/releases/latest/download/Glimlow-x64.msi) and run it. The installer needs administrator access to add the Windows screen saver. This release is unsigned. [SHA-256 checksums](https://github.com/RealEmmettS/glimlow/releases/download/v1.1.0/SHA256SUMS.txt) are available for version 1.1.0.
-2. Open **Glimlow** from Start and click the fullscreen icon in the upper right. To keep it handy, right-click the running app on the taskbar and choose **Pin to taskbar**.
-3. For automatic startup when idle, search Start for **Change screen saver**. Choose **Glimlow**, set your wait time, then select **Apply**. Installation leaves your current choice in place. [Windows screen saver help](https://support.microsoft.com/en-us/windows/experience/configure-a-screen-saver-in-windows)
+### Install on Windows
 
-**Upgrading from Screen Fractal?** Close the app and run the Glimlow installer. It replaces the previous version and keeps your Windows screensaver choice and wait time. If you pinned the old shortcut, you may need to pin Glimlow again.
+Run the MSI as administrator and open Glimlow from Start. Upgrades preserve existing Screen Fractal screen saver paths. **C** opens Settings. Choose **Use Glimlow**, **Configure** for the Windows wait time, or **Restore previous**. The portable EXE runs without installation. Its automatic saver and managed update require the MSI.
 
-Just trying it out? [Download the standalone app](https://github.com/RealEmmettS/glimlow/releases/latest/download/Glimlow.exe). The installer adds the Start menu shortcut and Windows screen saver integration.
+### Install on macOS
 
-## One button, a few shortcuts
+Run the PKG to install Glimlow in Applications and its screen saver in the system Screen Savers folder. Open Glimlow and press **C** or **⌘,**. Use **Use Glimlow** and allow System Events if prompted. If macOS needs you to choose a saver, open System Settings → Wallpaper → Screen Saver (or Screen Saver on older versions) and select Glimlow. Choose **Configure Timer** to set the idle interval in Lock Screen. Set display sleep later than that interval if you want to see the artwork. **Restore Previous** returns to the previous selection when available.
+
+### Install on Linux
+
+Open the DEB with your Debian or Ubuntu package manager, or the RPM with Fedora Software. For AppImage, make it executable, keep it in a stable location and launch it. On systems without FUSE, use the AppImage's `--appimage-extract-and-run` option.
+
+Press **C** to set the idle interval and enable or remove automatic playback for your account. This starts an opt-in desktop session watcher. It works with XScreenSaver idle reporting on X11, Wayland idle notifications or GNOME Mutter's idle monitor. For XScreenSaver itself, use `glimlow --root` as a custom program. Other desktop idle tools can launch `glimlow --saver`. Desktop policy controls locking, idle events and fullscreen placement.
+
+## Controls
 
 | In the app | What happens |
 | --- | --- |
-| Click the fullscreen icon or press **F11** | Fill every monitor. Each gets its own variation. |
-| **F** | Shuffle all displays. The current shapes flow into new ones in about 2.6 seconds, then keep evolving. |
-| **1**, **2**, **3** | Stay with Silk, Prism, or Abyss. Motion continues within that style. |
-| **0** | Return to automatic evolution. |
-| **Esc** | Leave fullscreen and restore the window. |
-| **Alt + F4** | Close the app. |
+| Fullscreen icon, F11 or ⌃⌘F on Mac | Fill every connected display |
+| F | Advance one style, wrapping from Echo to Silk |
+| 1–6 | Pick Silk, Prism, Abyss, Bloom, Ember or Echo |
+| 0 | Resume automatic evolution |
+| C | Open screen saver settings and check for updates |
+| Esc | Leave fullscreen |
 
-Drag the artwork to move the window, or drag an edge to resize it. When Windows starts Glimlow as a screen saver, a keypress, click, or deliberate mouse movement dismisses it.
+Press F or use **Next style** in the website demo. The apps blend between styles over 2.6 seconds, even if you advance again mid-transition. Automatic evolution gives each style about six minutes to develop and three minutes to transform.
 
-## When you leave the desk
+Fullscreen targets 30 fps and adapts shading resolution to GPU time. After 20 idle minutes the artwork dims gradually to 22% at 30 minutes. Hardware brightness stays unchanged. On external power, manual fullscreen requests wakefulness while active. System policies, screen locking, lid closure and manual sleep take precedence. Moving artwork cannot guarantee protection against burn-in.
 
-- **After 20 minutes** without input in either fullscreen mode, the picture starts dimming. At 30 minutes it settles at 22% of its original RGB values. The animation continues. Hardware brightness stays untouched.
-- **On AC power**, active fullscreen asks Windows to keep the PC and displays awake. On battery, in a window, or when minimized or locked, regular power rules apply. Closing the lid, manual sleep, and Windows security policies still take precedence.
-- **For remote work**, your usual SSH and remote tools continue independently. Glimlow doesn't provide remote access or keep your computer awake after you close it. Moving, dimmer imagery reduces prolonged static exposure, but cannot guarantee protection against display burn-in.
+## Updates and removal
 
-## How it performs
+Open **C → Check for Updates**. Glimlow checks your platform's installed version, asks before downloading an update and verifies its SHA-256. Finish installation in the system installer. Linux AppImage updates replace the existing image after verification and take effect when you restart.
 
-Glimlow targets **30 fps** even on high-refresh displays. It prefers integrated graphics and reduces rendering resolution if the GPU needs more time. There's no browser, video player, network account, or background service.
+Restore your previous screen saver or remove automatic startup before uninstalling. On Windows use Installed Apps. On macOS remove Glimlow.app from Applications and Glimlow.saver from /Library/Screen Savers. On Linux remove the package with your software manager or delete the AppImage.
 
-On a Windows 11 laptop with Intel Arc integrated graphics, the renderer averaged **29.95–29.99 fps** across tests with one and two 1080p views. A separate live, two-monitor app sample used **0.19% of total CPU**. Your results will vary with the scene, graphics driver, and displays.
+## Releases and development
 
-[Performance measurements and build instructions](docs/engineering.md) · [MIT license](LICENSE)
+All three apps maintain **full feature parity** and share the same major and minor version. An isolated patch may update one platform. The next shared release reunites all three. Each download shows its actual version.
 
-To remove Glimlow, choose another screen saver if needed, close the app, and uninstall **Glimlow** in Windows Settings under **Apps**.
+CI runs the checks affected by each change. Website-only changes deploy automatically after checks on main. Pushing a stable `vMAJOR.MINOR.PATCH` tag matching VERSION on main automatically publishes the verified installers and deploys the website once all required checks pass. Unchanged installers retain their original bytes and versions. Failed checks stop publication.
 
+[Build, test and release instructions](docs/engineering.md) · [MIT license](LICENSE)

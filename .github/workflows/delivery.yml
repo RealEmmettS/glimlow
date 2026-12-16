@@ -1,0 +1,121 @@
+name: Production
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        required: true
+      platforms:
+        type: string
+        required: true
+      previous:
+        type: string
+        required: true
+concurrency:
+  group: glimlow-production
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  sign:
+    if: inputs.mode == 'release' && contains(inputs.platforms,'mac')
+    runs-on: macos-15
+    environment: apple-signing
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: mac-development
+          path: development
+      - run: tar -xf development/mac-bundles.tar
+      - name: Sign and notarize the tested universal products
+        env:
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_INSTALLER_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_INSTALLER_CERTIFICATE_P12_BASE64 }}
+          APPLE_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_INSTALLER_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_SIGNING_IDENTITY: ${{ vars.APPLE_SIGNING_IDENTITY }}
+          APPLE_INSTALLER_SIGNING_IDENTITY: ${{ vars.APPLE_INSTALLER_SIGNING_IDENTITY }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: script/package-macos.sh --release
+      - run: |
+          sudo installer -pkg dist/Glimlow-macOS-universal.pkg -target /
+          spctl --assess -t execute --verbose /Applications/Glimlow.app
+          codesign --verify --strict "/Library/Screen Savers/Glimlow.saver"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mac-signed
+          path: dist/*.pkg
+          if-no-files-found: error
+  deploy:
+    needs: sign
+    if: always() && !cancelled() && (needs.sign.result == 'success' || (needs.sign.result == 'skipped' && !contains(inputs.platforms, 'mac')))
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: read
+    env:
+      PREVIOUS: ${{ inputs.previous }}
+      PLATFORMS: ${{ inputs.platforms }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - if: inputs.mode == 'release'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: '{linux-*,Glimlow-x64,mac-signed}'
+          path: incoming
+      - name: Bind public files to qualified builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          if [ "$MODE" = release ]; then
+            python3 ci/release.py stage
+            (cd release && sha256sum --check SHA256SUMS.txt)
+          else
+            python3 ci/release.py site
+          fi
+      - name: Stage the production site
+        id: stage
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          : "${VERCEL_TOKEN:?Configure the production environment}" "${VERCEL_PROJECT_ID:?}" "${VERCEL_ORG_ID:?}"
+          npm install --prefix "$RUNNER_TEMP/vercel" --no-audit --no-fund vercel@69.2.0
+          echo "$RUNNER_TEMP/vercel/node_modules/.bin" >> "$GITHUB_PATH"
+          url=$("$RUNNER_TEMP/vercel/node_modules/.bin/vercel" deploy --prod --skip-domain --yes --token "$VERCEL_TOKEN")
+          [[ "$url" =~ ^https://[A-Za-z0-9.-]+\.vercel\.app$ ]]
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - if: inputs.mode == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ci/release.py publish
+      - name: Check public assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ci/release.py verify
+      - name: Promote only the staged deployment
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          URL: ${{ steps.stage.outputs.url }}
+        run: |
+          vercel promote "$URL" --yes --token "$VERCEL_TOKEN"
+          for _ in {1..12}; do
+            if curl -fsSL "https://glimlow.vercel.app/releases.json?commit=$GITHUB_SHA" | cmp - public/releases.json &&
+               curl -fsSL "https://glimlow.vercel.app/?commit=$GITHUB_SHA" | cmp - public/index.html; then exit 0; fi
+            sleep 5
+          done
+          vercel rollback --yes --token "$VERCEL_TOKEN"
+          exit 1

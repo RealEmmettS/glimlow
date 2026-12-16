@@ -19,17 +19,21 @@ The release page lists the current installers for Glimlow. The website recommend
 
 ### Install on Windows
 
-Run the MSI as administrator and open Glimlow from Start. Upgrades preserve existing Screen Fractal screen saver paths. **C** opens Settings. Choose **Use Glimlow**, **Configure** for the Windows wait time, or **Restore previous**. The portable EXE runs without installation. Its automatic saver and managed update require the MSI.
+Run the MSI as administrator and open Glimlow from Start. Press **C** and choose **Activate Glimlow** to make it your Windows screen saver. **Configure Timer** opens Windows Screen Saver Settings, where you can change the wait time. **Restore Previous Saver** returns to your earlier choice, including disabled playback, while keeping Glimlow installed. Upgrades preserve existing Screen Fractal screen saver paths. The portable EXE runs without installation. Automatic playback and managed upgrades require the MSI.
 
 ### Install on macOS
 
-Run the PKG to install Glimlow in Applications and its screen saver in the system Screen Savers folder. Open Glimlow and press **C** or **⌘,**. Use **Use Glimlow** and allow System Events if prompted. If macOS needs you to choose a saver, open System Settings → Wallpaper → Screen Saver (or Screen Saver on older versions) and select Glimlow. Choose **Configure Timer** to set the idle interval in Lock Screen. Set display sleep later than that interval if you want to see the artwork. **Restore Previous** returns to the previous selection when available.
+Run the PKG to install the app and screen saver. In Glimlow press **C** or **⌘,** and choose **Activate Glimlow**. Allow access to System Events if prompted. Glimlow asks macOS to select the saver and confirms the result. If macOS needs a manual choice, select **Open Screen Saver**, then choose **Custom** if shown and select **Glimlow**.
+
+**Configure Timer** opens **Wallpaper → Screen Saver** on macOS 26 and later. Set **Start Screen Saver** to the delay you want. On macOS 13–15 the timer is in **Lock Screen**. Choose a delay shorter than your display sleep interval so the artwork can appear. **Restore Previous Saver** returns to the saved selection and keeps Glimlow installed. If no previous selection was saved, choose another saver in System Settings.
 
 ### Install on Linux
 
 Open the DEB with your Debian or Ubuntu package manager, or the RPM with Fedora Software. For AppImage, make it executable, keep it in a stable location and launch it. On systems without FUSE, use the AppImage's `--appimage-extract-and-run` option.
 
-Press **C** to set the idle interval and enable or remove automatic playback for your account. This starts an opt-in desktop session watcher. It works with XScreenSaver idle reporting on X11, Wayland idle notifications or GNOME Mutter's idle monitor. For XScreenSaver itself, use `glimlow --root` as a custom program. Other desktop idle tools can launch `glimlow --saver`. Desktop policy controls locking, idle events and fullscreen placement.
+Press **C**, set the idle interval and choose **Activate Glimlow**. This starts a monitor for your desktop session and adds it to your account’s autostart entries. Use **Save Timer** to change the interval or **Disable Autostart** to stop the monitor and remove the entry. Glimlow leaves your existing desktop saver and screen lock in place.
+
+Automatic playback works with XScreenSaver idle reporting on X11, Wayland idle notifications or GNOME Mutter's idle monitor. For XScreenSaver itself, use `glimlow --root` as a custom program. Other desktop idle tools can launch `glimlow --saver`. Desktop policy controls locking, idle events and fullscreen placement.
 
 ## Controls
 

@@ -24,7 +24,9 @@ script/package-macos.sh
 
 The smoke test needs an unlocked visible session. It exercises fullscreen and rapid style changes on all displays, then quits. The saver test loads preview and full-size views, resizes them and exercises start, stop and restart without selecting a system screen saver. The local PKG uses ad-hoc app and saver signatures and has no Developer ID installer signature. Only the protected signing job creates public Mac installers. See [signing and release setup](releasing.md).
 
-The app requests System Events access only after Use Glimlow or Restore Previous. It reads back the selection and opens System Settings for a manual choice if macOS cannot confirm it. The idle interval remains in Lock Screen. The app remembers the previous selection and never overwrites a different, newly selected saver during restore.
+In Settings, **Activate Glimlow** and **Restore Previous Saver** are the only actions that request System Events access. Keep the saved name as Apple event data. Confirm two consecutive reads before reporting success, allowing for delayed updates. Repeated activation must preserve the saved choice. Restore must leave a newer choice alone. **Configure Timer** opens the Screen Saver sheet under Wallpaper on macOS 26 and later. On macOS 13–15 it opens Lock Screen. Check for the actual start timer in the destination, since display sleep is a separate setting.
+
+The `screen-saver-settings` test covers both routes, delayed confirmation, unknown current saver, repeated activation and restore guards without changing user preferences. For local testing use the installed signed app, note the original selection and delay, and verify the buttons in Settings. On a disposable account test activation, reactivation and restoration, then verify the original saver and timing.
 
 ### Apple M6 measurements
 

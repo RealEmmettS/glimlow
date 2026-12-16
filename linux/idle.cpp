@@ -126,19 +126,21 @@ bool watchIdle(unsigned seconds,void (*changed)(bool)){
 }
 void checkUpdates(GtkWidget*,gpointer);
 void showSettings(GtkWindow *parent){
+    bool enabled=saverInstalled();
     GtkWidget *dlg=gtk_dialog_new_with_buttons("Glimlow " GLIMLOW_VERSION " Settings",parent,GTK_DIALOG_MODAL,
-        "Cancel",GTK_RESPONSE_CANCEL,"Remove Automatic Start",2,"Use Glimlow",1,nullptr);
+        "Cancel",GTK_RESPONSE_CANCEL,"Disable Autostart",2,enabled?"Save Timer":"Activate Glimlow",1,nullptr);
+    gtk_dialog_set_response_sensitive(GTK_DIALOG(dlg),2,enabled);
     auto box=GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dlg)));
     for(auto f:{gtk_widget_set_margin_top,gtk_widget_set_margin_bottom,gtk_widget_set_margin_start,gtk_widget_set_margin_end})f(GTK_WIDGET(box),20);
     gtk_box_set_spacing(box,12);
-    auto label=gtk_label_new(saverInstalled()?"Automatic playback enabled":"Automatic playback disabled");
+    auto label=gtk_label_new(enabled?"Glimlow starts automatically when you’re idle.":"Activate Glimlow to start it automatically when you’re idle.");
     gtk_box_append(box,label);
-    gtk_box_append(box,gtk_label_new("Start after this many minutes of inactivity"));
+    gtk_box_append(box,gtk_label_new("Minutes of inactivity before Glimlow starts"));
     auto spin=gtk_spin_button_new_with_range(1,180,1);
     auto config=readEntry();auto split=config.find("--idle-watch ");
     int delay=split==std::string::npos?10:atoi(config.c_str()+split+13);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(spin),delay);gtk_box_append(box,spin);
-    gtk_box_append(box,gtk_label_new("Your desktop still controls locking and display sleep."));
+    gtk_box_append(box,gtk_label_new("Your desktop still controls locking and display sleep.\nDisabling autostart keeps Glimlow installed."));
     auto update=gtk_button_new_with_label("Check for Updates");
     g_signal_connect(update,"clicked",G_CALLBACK(checkUpdates),dlg);
     gtk_box_append(box,update);

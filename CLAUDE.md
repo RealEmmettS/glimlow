@@ -6,7 +6,7 @@ Update README.md, AGENTS.md and CLAUDE.md as part of the change that affects the
 
 ## Settings and updates
 
-- Keep C available in the desktop app. Provide a visible update check, explicit consent before installation, automatic saver setup, timing controls and removal or restore. Use system settings when the desktop requires a user choice. Do not change lock or password policy.
+- Keep C available in the desktop app. Provide a visible update check and explicit consent before installation. **Activate Glimlow** selects the installed saver on Mac and Windows. **Restore Previous Saver** returns to the saved choice. Preserve the backup on repeated activation and verify changes before reporting success. **Configure Timer** must open the actual saver timer, under Wallpaper → Screen Saver on macOS 26+ and Lock Screen on macOS 13–15. Offer a manual choice if automatic selection fails. Linux uses **Activate Glimlow**, **Save Timer** and **Disable Autostart** for its session monitor. Do not change lock or password policy.
 - Keep the updater and website on the same per-platform catalog. Compare numeric versions, validate each download against its named SHA-256 digest, preserve installer type and architecture, and reject downgrades. On Windows explain the MSI upgrade to portable users.
 - Exercise the native catalog test on each OS and verify releases with the procedures in [the engineering guide](docs/engineering.md) and [the signing guide](docs/releasing.md).
 

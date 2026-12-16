@@ -54,6 +54,13 @@ with sync_playwright() as p:
                     # A platform patch changes the overall tag while other files keep their version.
                     assert page.locator('#chosen').get_attribute('href')==downloads+file
                     assert page.locator('#choice').inner_text()==file+' · '+catalog['platforms'][os]['version']
+                    instructions=page.locator('#instructions').text_content()
+                    if file.endswith('.exe'):
+                        assert 'MSI' in instructions
+                    else:
+                        actions=['Activate Glimlow','Configure Timer']
+                        actions+=['Save Timer','Disable Autostart'] if os=='linux' else ['Selected','Choose Saver','Restore Previous Saver']
+                        assert all(label in instructions for label in actions),instructions
             if width in (1440,390):page.screenshot(path=f'build/chooser-{engine}-{width}.png')
             page.keyboard.press('Escape')
             assert primary.get_attribute('href').endswith('arm64.rpm')

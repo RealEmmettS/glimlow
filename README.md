@@ -17,9 +17,11 @@ The release page lists the current installers for Glimlow. The website recommend
 | macOS | Glimlow-macOS-universal.pkg | macOS 13 or later, Apple Silicon or Intel, Metal |
 | Linux | DEB, RPM or AppImage for x64 and ARM64 | A modern X11 or Wayland desktop with OpenGL 3.3. GTK 4.8+ for native packages |
 
+Press **C** in the app to open Settings. **Check for Updates** is beside the version. The three rows below show automatic playback, the start delay and how to switch back or stop automatic playback. Press **Esc** to close Settings.
+
 ### Install on Windows
 
-Run the MSI as administrator and open Glimlow from Start. Press **C** and choose **Activate Glimlow** to make it your Windows screen saver. **Configure Timer** opens Windows Screen Saver Settings, where you can change the wait time. **Restore Previous Saver** returns to your earlier choice, including disabled playback, while keeping Glimlow installed. Upgrades preserve existing Screen Fractal screen saver paths. The portable EXE runs without installation. Automatic playback and managed upgrades require the MSI.
+Run the MSI as administrator and open Glimlow from Start. In Settings, choose **Activate Glimlow** to make it your Windows screen saver. A green **Selected** checkmark confirms it is enabled. **Configure Timer** opens Windows Screen Saver Settings, where you can change the wait time. **Restore Previous Saver** returns to your earlier choice, including disabled playback, while keeping Glimlow installed. When there’s no selection to restore, **Choose Saver** opens the Windows picker. Upgrades preserve existing Screen Fractal screen saver paths. The portable EXE runs without installation. Automatic playback and managed upgrades require the MSI.
 
 ### Install on macOS
 
@@ -31,7 +33,7 @@ Run the PKG to install the app and screen saver. Press **C** or **⌘,** to open
 
 Open the DEB with your Debian or Ubuntu package manager, or the RPM with Fedora Software. For AppImage, make it executable, keep it in a stable location and launch it. On systems without FUSE, use the AppImage's `--appimage-extract-and-run` option.
 
-Press **C**, set the idle interval and choose **Activate Glimlow**. This starts a monitor for your desktop session and adds it to your account’s autostart entries. Use **Save Timer** to change the interval or **Disable Autostart** to stop the monitor and remove the entry. Glimlow leaves your existing desktop saver and screen lock in place.
+In Settings, choose **Configure Timer**, enter the idle time in minutes, click **Done**, then choose **Activate Glimlow**. This starts a monitor for your desktop session and adds it to your account’s autostart entries. Once playback is **Active**, choose **Configure Timer** and **Save Timer** to change the interval. **Disable Autostart** stops the monitor and removes the entry. Glimlow leaves your existing desktop saver and screen lock in place.
 
 Automatic playback works with XScreenSaver idle reporting on X11, Wayland idle notifications or GNOME Mutter's idle monitor. For XScreenSaver itself, use `glimlow --root` as a custom program. Other desktop idle tools can launch `glimlow --saver`. Desktop policy controls locking, idle events and fullscreen placement.
 

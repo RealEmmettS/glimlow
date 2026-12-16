@@ -59,6 +59,8 @@ script/package-linux.sh          # Debian and portable AppImage
 # On a separate Fedora build use script/package-linux.sh --rpm
 ```
 
+With a display available, run `(cd build-linux && ./SettingsWindowCheck)`. It drives GTK with in-memory settings and captures the inactive, active and timer states. CI runs the test after package installation on both architectures and retains the x64 PNGs for review.
+
 GTK presents the GL scene through X11 or Wayland. Automatic playback creates a per-user XDG autostart file and starts the watcher immediately. It uses ext-idle-notify, Mutter idle information or XScreenSaver. Removing the entry stops the watcher. Some compositors reserve idle handling or fullscreen placement. Use the desktop's own idle configuration with `glimlow --saver` in that case. XScreenSaver can embed `glimlow --root` in its own GLX window. Glimlow never replaces the session locker.
 
 ## Windows
@@ -70,6 +72,8 @@ Install Visual Studio 2022 or 2026 with Desktop development with C++, CMake tool
 .\build\Release\FractalLab.exe verify
 .\build\Release\PreviewCheck.exe "$PWD\dist\Glimlow.scr"
 ```
+
+The Windows `settings-window` test checks the real dialog resource, row order, button fit and saved selection states. It substitutes sample names and writes two BMP previews without selecting a saver. Compare the `settings-windows` artifact with the Mac window and the Linux previews. Keep UI previews separate from the downloads and update catalog.
 
 The package step downloads WiX 3.14.1 into the ignored `.tools` directory and checks its SHA-256. To use an existing toolset, pass `-WixBin` with the folder containing candle.exe and light.exe. Outputs are in `dist`. The GitHub Windows workflow runs installation, upgrade from the checksum-verified Screen Fractal 1.0.1 and Glimlow 1.1.0 MSIs, repair and removal in a disposable VM. The installer test intentionally removes the screen saver file to exercise repair and is restricted to hosted runners.
 

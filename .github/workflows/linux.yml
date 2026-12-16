@@ -1,0 +1,38 @@
+name: Linux qualification
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    container: debian:bookworm
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Native build prerequisites
+        run: |
+          apt-get update -qq
+          apt-get install --no-install-recommends -y -qq build-essential cmake python3 pkg-config libgtk-4-dev libepoxy-dev libxss-dev wayland-protocols libwayland-dev libgl1-mesa-dri libgl1 libegl1 xvfb xauth dbus-x11 weston rpm squashfs-tools curl ca-certificates
+      - run: |
+          cmake -S . -B build-linux -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-linux --parallel 3
+          ctest --test-dir build-linux --output-on-failure
+          script/package-linux.sh
+      - shell: bash
+        run: |
+          export XDG_RUNTIME_DIR=$(mktemp -d) LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=gl
+          dpkg -i dist/*.deb
+          dbus-run-session -- xvfb-run -a glimlow --smoke-test
+          weston --backend=headless-backend.so --socket=wayland-0 --idle-time=0 >weston.log 2>&1 &
+          for n in {1..30}; do test -S "$XDG_RUNTIME_DIR/wayland-0" && break; sleep .2; done
+          GDK_BACKEND=wayland dbus-run-session -- glimlow --smoke-test
+          dpkg -r glimlow
+          rpm -qp --requires dist/*.rpm
+          dbus-run-session -- xvfb-run -a dist/*.AppImage --appimage-extract-and-run --smoke-test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: linux-${{ matrix.runner }}
+          path: dist/*

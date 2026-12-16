@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Glimlow
+Comment=Slowly evolving mathematical artwork
+Exec=glimlow
+Icon=glimlow
+Type=Application
+Categories=Graphics;Utility;
+Terminal=false

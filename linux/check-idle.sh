@@ -2,7 +2,7 @@
 # Exercise the installed watcher in a disposable D-Bus and X11 session.
 set -euo pipefail
 config=$(mktemp -d)
-export XDG_CONFIG_HOME="$config"
+export XDG_CONFIG_HOME="$config" GDK_BACKEND=x11
 trap 'rm -rf "$config"' EXIT
 mkdir -p "$config/autostart"
 entry="$config/autostart/glimlow-idle.desktop"

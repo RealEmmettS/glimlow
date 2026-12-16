@@ -98,7 +98,10 @@ bool saverInstalled(){return readEntry().find("\nX-Glimlow-Idle=true\n")!=std::s
 bool watchIdle(unsigned seconds,void (*changed)(bool)){
     activity=changed;
     static unsigned delay=seconds*1000;
-    if(desktop(seconds/60)!=readEntry())return false;
+    if(desktop(seconds/60)!=readEntry()){
+        g_printerr("Glimlow idle monitor: missing or changed autostart entry.\n");
+        return false;
+    }
     g_timeout_add_seconds(1,[](gpointer)->gboolean{
         if(readEntry()!=desktop(delay/60000)) exit(0);
         return G_SOURCE_CONTINUE;
@@ -108,7 +111,10 @@ bool watchIdle(unsigned seconds,void (*changed)(bool)){
         ext_idle_notification_v1_add_listener(n,&events,nullptr);
         return true;
     }
-    if(idleMs()==G_MAXUINT64)return false;
+    if(idleMs()==G_MAXUINT64){
+        g_printerr("Glimlow idle monitor: this session does not provide idle events.\n");
+        return false;
+    }
     g_timeout_add(500,[](gpointer)->gboolean{
         static bool active=false;
         auto ms=idleMs();

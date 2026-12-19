@@ -4,6 +4,12 @@ Keep the native Windows, macOS and Linux applications in full feature parity. Us
 
 Update README.md, AGENTS.md and CLAUDE.md as part of the change that affects them. Keep AGENTS.md and CLAUDE.md identical. Update the browser demo, accessible controls, fallback recordings and tests for every new preset. Regenerate browser shaders with `python3 tools/shaders.py`. Test interrupted transitions and inspect motion on real hardware.
 
+## Artwork preferences
+
+- Keep the Preferred style gallery, Color Preferences and Chaos slider in all native Settings windows. Use the same registry order, labeled keyboard controls and a visible selection. Regenerate the offline thumbnails from the artwork posters with `python3 tools/gallery.py --refresh` when the posters change.
+- Load the account’s preferences before the first frame of every app, saver and preview start, including repeated Linux idle sessions and XScreenSaver. Save gallery clicks immediately and transition smoothly. F, 1–6 and 0 affect only this session. Changing the palette or motion must preserve a temporary style.
+- Default to Automatic, Auto colors and Chaos 50. Keep color variation and shading in the shared HLSL. Chaos changes artwork motion independently of style rotation, transitions, dimming and idle timing. Check rapid changes, multiple displays, restart, invalid data and the original reference frames.
+
 ## Settings and updates
 
 - Keep C available in the desktop app. Provide a visible update check and explicit consent before installation. **Activate Glimlow** selects the installed saver on Mac and Windows. **Restore Previous Saver** returns to the saved choice. Preserve the backup on repeated activation and verify changes before reporting success. **Configure Timer** must open the actual saver timer, under Wallpaper → Screen Saver on macOS 26+ and Lock Screen on macOS 13–15. Offer a manual choice if automatic selection fails. Linux uses **Activate Glimlow**, **Save Timer** and **Disable Autostart** for its session monitor. Do not change lock or password policy.

@@ -1,4 +1,5 @@
 #include "activation.h"
+#include "preferred_style.h"
 #include "render.h"
 #include <filesystem>
 #include <fstream>
@@ -51,7 +52,7 @@ gboolean draw(GtkGLArea *area,GdkGLContext*,gpointer data){
     auto &p=*(Surface*)data;
     int w=gtk_widget_get_width(GTK_WIDGET(area)),h=gtk_widget_get_height(GTK_WIDGET(area));
     if(w<1 || h<1) return TRUE;
-    auto f=sf::frame(elapsed,p.index,float(w)/h,sf::idleLight(full,now(),idle));
+    auto f=p.journey.appearance.render(elapsed,p.index,float(w)/h,sf::idleLight(full,now(),idle));
     p.journey.prepare(f,elapsed,p.index);
     if(!full) f.ui={float(w),float(h),p.hover?1.f:0.f,1};
     int scale=gtk_widget_get_scale_factor(GTK_WIDGET(area));
@@ -87,7 +88,12 @@ gboolean key(GtkEventControllerKey*,guint code,guint,GdkModifierType mods,gpoint
         if(!fHeld) select(panels.front()->journey.next(elapsed));
         fHeld=true;
     }
-    else if(code==GDK_KEY_c){if(full)toggle();showSettings(panels.front()->window);}
+    else if(code==GDK_KEY_c){
+        if(full)toggle();
+        showSettings(panels.front()->window,panels.front()->journey.target,[](sf::Preferences prefs,sf::Setting setting){
+            for(auto &p:panels) p->journey.apply(elapsed,p->index,prefs,setting);
+        });
+    }
     else if(sf::presetKey(code)) select(sf::choiceForKey(code));
     else return FALSE;
     return TRUE;
@@ -147,11 +153,19 @@ void create(){
 }
 void layout(){
     while(panels.size()>1){gtk_window_destroy(panels.back()->window);panels.pop_back();}
-    if(panels.empty())create();
+    // A running idle monitor must pick up a new preference on its next idle event.
+    if(panels.empty()) {
+        create();
+        panels.front()->journey=sf::Journey(glimlow::favorite());
+    }
     auto monitors=gdk_display_get_monitors(gdk_display_get_default());
     if(full) {
         for(guint i=0;i<g_list_model_get_n_items(monitors);i++) {
-            if(i){create();panels.back()->journey.target=panels.front()->journey.target;}
+            if(i){
+                create();
+                panels.back()->journey=panels.front()->journey;
+                panels.back()->journey.started=-sf::duration;
+            }
             auto monitor=GDK_MONITOR(g_list_model_get_item(monitors,i));
             auto &p=panels[i];
             gtk_window_fullscreen_on_monitor(p->window,monitor);g_object_unref(monitor);

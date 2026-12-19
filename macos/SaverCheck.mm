@@ -1,4 +1,6 @@
 #import <ScreenSaver/ScreenSaver.h>
+#import "Canvas.h"
+#import "PreferredStyle.h"
 int main(int argc,char **argv){ @autoreleasepool {
     if(argc!=2) return 1;
     [NSApplication sharedApplication];
@@ -11,6 +13,8 @@ int main(int argc,char **argv){ @autoreleasepool {
         for(int j=0;j<2;j++){
             [v startAnimation];
             if(!v.subviews.count) { [v stopAnimation];return 77; }
+            GLCanvas *canvas=(GLCanvas*)v.subviews.firstObject;
+            if(canvas.playingStyle!=gl::favorite().style) return 5;
             [v animateOneFrame];[v setFrameSize:NSMakeSize(480,270)];[v animateOneFrame];
             [v stopAnimation];
             if(v.isAnimating || v.subviews.count) return 4;

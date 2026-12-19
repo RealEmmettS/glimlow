@@ -1,7 +1,7 @@
 #version 300 es
 precision highp float;
 // Generated from src/art.hlsl by tools/shaders.py.
-uniform vec4 view, camera, waves, flow, tint, accents, ui, morph, extra;
+uniform vec4 view, camera, waves, flow, tint, accents, ui, morph, extra, theme;
 in vec2 coord;
 out vec4 frag;
 float saturate(float x){ return clamp(x,0.,1.); }
@@ -17,7 +17,23 @@ vec3 honey() { return mix(vec3(1.0,.52,.25),vec3(1.0,.80,.52),tint.z); }
 vec4 presentArt(vec2 uv,vec3 c) {
     // Soft shoulder prevents hot regions from clipping to white.
     c=max(c,0.0);
-    c=c*c/(.52+c*c) * .83 + vec3(.009,.015,.038);
+    c=c*c/(.52+c*c) * .83;
+    if(theme.y>0.0) {
+        // Preserve the intensity contours. Original pigments steer nearby
+        // hues, with cooler shadows, warmer glints and a slow tidal drift.
+        float peak=max(max(c.x,c.y),c.z);
+        float floorColor=min(min(c.x,c.y),c.z);
+        float chroma=(peak-floorColor)/max(.001,peak);
+        float pigment=dot(c,vec3(-.039,.052,-.013))/max(.001,peak);
+        float hue=theme.x+.8*pigment+.103*(smoothstep(.1,.76,peak)-.47)
+            +.015*accents.x+.01*waves.z;
+        hue+=.073*smoothstep(.62,.84,peak);
+        vec3 wheel=clamp(abs(fract(hue+vec3(0.0,.666667,.333333))*6.0-3.0)-1.0,0.0,1.0);
+        float saturation=saturate(.42+.59*chroma-.21*peak);
+        vec3 dye=mix(vec3(1.0,1.0,1.0),wheel,saturation);
+        c=mix(c,peak*dye,theme.y*(.96-.12*chroma));
+    }
+    c+=vec3(.009,.015,.038);
     c*=view.y;
     if (ui.w>0.0) {
         vec2 p=abs((uv-vec2(1.0,0.0))*ui.xy+vec2(34.0,-34.0));

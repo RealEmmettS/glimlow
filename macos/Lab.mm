@@ -12,6 +12,10 @@ int main(int argc,char **argv) { @autoreleasepool {
     bool bench=argc==1;
     int w=bench?1920:atoi(argv[1]),h=bench?1080:atoi(argv[2]);
     int frames=bench?330:atoi(argv[3]),preset=bench?0:atoi(argv[4]);
+    sf::Preferences prefs;
+    if(argc>6) prefs.color=std::clamp(atoi(argv[6]),0,sf::paletteCount-1);
+    if(argc>7) prefs.chaos=std::clamp(atoi(argv[7]),0,100);
+    sf::Appearance appearance(prefs);
     auto desc=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:w height:h mipmapped:NO];
     desc.usage=MTLTextureUsageRenderTarget;
     desc.storageMode=device.hasUnifiedMemory?MTLStorageModeShared:MTLStorageModeManaged;
@@ -23,7 +27,7 @@ int main(int argc,char **argv) { @autoreleasepool {
             double total=0;
             for(int screen=0;screen<views;screen++) {
                 double t=(argc>5?atof(argv[5]):40)+n*(bench?.7:1./30.);
-                auto f=sf::frame(t,screen,float(w)/h);
+                auto f=appearance.render(t,screen,float(w)/h);
                 sf::Weights a{};
                 if(!style) a=sf::automatic(t,screen);
                 else if(style>sf::count) {

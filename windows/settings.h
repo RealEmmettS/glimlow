@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <objbase.h>
+#include <commctrl.h>
 #include "update.h"
 #include "settings_view.h"
 namespace sf {
@@ -16,6 +17,50 @@ inline std::wstring value(LPCWSTR key,LPCWSTR name,LSTATUS *status=nullptr) {
 }
 inline bool store(LPCWSTR key,LPCWSTR name,const std::wstring& s) {
     return RegSetKeyValueW(HKEY_CURRENT_USER,key,name,REG_SZ,s.c_str(),DWORD((s.size()+1)*sizeof(wchar_t)))==ERROR_SUCCESS;
+}
+inline Preferences favorite() {
+    auto text=value(prefsKey,L"Playback");
+    if(text.size()>=64 || std::any_of(text.begin(),text.end(),[](wchar_t c){return c>127;})) return {};
+    return Preferences::decode(std::string(text.begin(),text.end()));
+}
+inline bool saveFavorite(Preferences prefs) {
+    auto text=settings::wide(prefs.encode());
+    return store(prefsKey,L"Playback",text) && value(prefsKey,L"Playback")==text;
+}
+
+inline void displayPreferences(HWND dlg,settings::View &view,Preferences prefs) {
+    auto playing=view.playback?view.playback->playing:prefs.style;
+    auto text=(view.playback?L"Playing now · ":L"Saved · ")+settings::wide(styleName(playing));
+    SetDlgItemTextW(dlg,115,text.c_str());
+    int slot=prefs.style==Art::Evolve?0:int(prefs.style)+1;
+    CheckRadioButton(dlg,150,156,150+slot);
+    for(int i=0;i<count;i++) InvalidateRect(GetDlgItem(dlg,161+i),nullptr,FALSE);
+    SendDlgItemMessageW(dlg,170,CB_SETCURSEL,prefs.color,0);
+    SendDlgItemMessageW(dlg,171,TBM_SETPOS,TRUE,prefs.chaos);
+    SetDlgItemInt(dlg,172,prefs.chaos,FALSE);
+}
+inline void changePreference(HWND dlg,settings::View &view,Setting setting,int n) {
+    auto prefs=favorite();
+    if(setting==Setting::Style) prefs.style=styleAt(n);
+    if(setting==Setting::Color) {
+        if(n<0 || n>=paletteCount)return;
+        prefs.color=n;
+    }
+    if(setting==Setting::Chaos) {
+        if(n==prefs.chaos)return;
+        prefs.chaos=n;
+    }
+    if(!saveFavorite(prefs)) {
+        displayPreferences(dlg,view,favorite());
+        MessageBoxW(dlg,L"Could not save Glimlow preferences for this account.",L"Glimlow",MB_ICONERROR);
+        return;
+    }
+    if(view.playback) {
+        if(setting==Setting::Style) view.playback->playing=prefs.style;
+        view.playback->apply(prefs,setting);
+    }
+    if(setting==Setting::Chaos) SetDlgItemInt(dlg,172,n,FALSE);
+    else displayPreferences(dlg,view,prefs);
 }
 inline std::wstring saverPath() {
     wchar_t system[MAX_PATH]{};
@@ -43,24 +88,58 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
     if(msg==WM_INITDIALOG) {
         view=new settings::View;
         SetWindowLongPtrW(dlg,DWLP_USER,reinterpret_cast<LONG_PTR>(view));
+        view->playback=reinterpret_cast<settings::Playback*>(param);
         view->fonts(dlg);
+        for(int i=0;i<count;i++) SetDlgItemTextW(dlg,151+i,settings::wide(names[i]).c_str());
+        for(auto palette:palettes)
+            SendDlgItemMessageW(dlg,170,CB_ADDSTRING,0,(LPARAM)settings::wide(palette.name).c_str());
+        SendDlgItemMessageW(dlg,171,TBM_SETRANGE,FALSE,MAKELONG(0,100));
+        displayPreferences(dlg,*view,favorite());
         refresh(dlg,*view);
         return TRUE;
     }
     if(!view) return FALSE;
     if(msg==WM_NCDESTROY) {SetWindowLongPtrW(dlg,DWLP_USER,0);delete view;return FALSE;}
     if(msg==WM_PAINT) {settings::panel(dlg);return TRUE;}
-    if(msg==WM_DRAWITEM) {settings::icon(*reinterpret_cast<DRAWITEMSTRUCT*>(param));return TRUE;}
+    if(msg==WM_DRAWITEM) {
+        auto &item=*reinterpret_cast<DRAWITEMSTRUCT*>(param);
+        if(item.CtlID>=161 && item.CtlID<=166) settings::poster(dlg,item);
+        else settings::icon(item);
+        return TRUE;
+    }
+    if(msg==WM_CTLCOLORBTN && GetDlgCtrlID((HWND)param)>=150) return settings::label((HDC)w,(HWND)param);
     if(msg==WM_CTLCOLORSTATIC) return settings::label(reinterpret_cast<HDC>(w),reinterpret_cast<HWND>(param));
     if(msg==WM_DPICHANGED) PostMessageW(dlg,WM_APP+56,0,0);
     if(msg==WM_APP+56) view->fonts(dlg);
     if((msg==WM_ACTIVATE && LOWORD(w)!=WA_INACTIVE) || msg==WM_SETTINGCHANGE) refresh(dlg,*view);
     if(msg==winupdate::done){winupdate::finish(dlg,param);return TRUE;}
     if(!IsWindowEnabled(GetDlgItem(dlg,104)) && (msg==WM_CLOSE || msg==WM_COMMAND))return TRUE;
-    if(msg==WM_CLOSE){EndDialog(dlg,0);return TRUE;}
+    if(msg==WM_CLOSE || (msg==WM_COMMAND && (LOWORD(w)==IDCANCEL || LOWORD(w)==IDOK))) {
+        if(view->playback) {
+            auto parent=GetParent(dlg);
+            if(parent) EnableWindow(parent,TRUE);
+            DestroyWindow(dlg);
+        } else EndDialog(dlg,0);
+        return TRUE;
+    }
+    if(msg==WM_HSCROLL && (HWND)param==GetDlgItem(dlg,171)) {
+        changePreference(dlg,*view,Setting::Chaos,int(SendDlgItemMessageW(dlg,171,TBM_GETPOS,0,0)));
+        return TRUE;
+    }
     if(msg!=WM_COMMAND) return FALSE;
     int id=LOWORD(w);
-    if(id==IDCANCEL || id==IDOK){EndDialog(dlg,0);return TRUE;}
+    if(id>=161 && id<=166 && HIWORD(w)==STN_CLICKED) {
+        id-=10;
+        SetFocus(GetDlgItem(dlg,id));
+    }
+    if(id>=150 && id<=156 && HIWORD(w)==BN_CLICKED) {
+        changePreference(dlg,*view,Setting::Style,id-150);
+        return TRUE;
+    }
+    if(id==170 && HIWORD(w)==CBN_SELCHANGE) {
+        changePreference(dlg,*view,Setting::Color,int(SendDlgItemMessageW(dlg,170,CB_GETCURSEL,0,0)));
+        return TRUE;
+    }
     if(id==104){winupdate::start(dlg);return TRUE;}
     if(id==102 || (id==103 && !view->restore)) {
         if(reinterpret_cast<INT_PTR>(ShellExecuteW(dlg,L"open",L"control.exe",L"desk.cpl,,@screensaver",nullptr,SW_SHOW))<=32)
@@ -121,7 +200,12 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
         L"Windows could not confirm the change. Choose Configure Timer to review your settings.",L"Glimlow",MB_OK);
     return TRUE;
 }
+inline void initSettings() {
+    INITCOMMONCONTROLSEX controls{sizeof(controls),ICC_BAR_CLASSES};
+    InitCommonControlsEx(&controls);
+}
 inline void preferences(HWND owner) {
+    initSettings();
     DialogBoxW(GetModuleHandle(nullptr),MAKEINTRESOURCEW(201),owner,configure);
 }
 }

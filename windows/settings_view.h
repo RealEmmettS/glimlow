@@ -1,6 +1,10 @@
 #pragma once
 #include <windows.h>
 #include <string>
+#include <vector>
+#include <functional>
+#include "preference.h"
+#include "gallery.h"
 
 // Use the system button theme in both the app and the screen saver dialog.
 #pragma comment(linker,"/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
@@ -21,7 +25,36 @@ inline std::wstring name(const std::wstring &path,bool enabled) {
     return _wcsicmp(title.c_str(),L"ScreenFractal")==0 ? L"Glimlow" : title;
 }
 
+struct Playback {
+    Art playing;
+    std::function<void(Preferences,Setting)> apply;
+};
+
+inline std::wstring wide(std::string_view text) {
+    return {text.begin(),text.end()};
+}
+
+inline void poster(HWND dlg,const DRAWITEMSTRUCT &item) {
+    using namespace gallery;
+    int i=int(item.CtlID)-161;
+    const int w=item.rcItem.right,h=item.rcItem.bottom;
+    auto dc=item.hDC;
+    bool selected=IsDlgButtonChecked(dlg,151+i)==BST_CHECKED;
+    FillRect(dc,&item.rcItem,GetSysColorBrush(selected?COLOR_HIGHLIGHT:COLOR_WINDOW));
+    std::vector<unsigned char> bgr(rgb[i],rgb[i]+sizeof rgb[i]);
+    for(size_t j=0;j<bgr.size();j+=3) std::swap(bgr[j],bgr[j+2]);
+    BITMAPINFO info{};
+    info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=24;
+    info.bmiHeader.biWidth=width;info.bmiHeader.biHeight=-height;
+    int inset=selected?3:1;
+    SetStretchBltMode(dc,HALFTONE);
+    SetBrushOrgEx(dc,0,0,nullptr);
+    StretchDIBits(dc,inset,inset,w-2*inset,h-2*inset,0,0,width,height,bgr.data(),&info,DIB_RGB_COLORS,SRCCOPY);
+}
+
 struct View {
+    Playback *playback=nullptr;
     HFONT title=nullptr,heading=nullptr;
     bool restore=false;
     ~View(){DeleteObject(title);DeleteObject(heading);}
@@ -31,7 +64,7 @@ struct View {
         base.lfWeight=FW_SEMIBOLD;
         auto old=heading;
         heading=CreateFontIndirectW(&base);
-        for(int id:{113,121,124,131,141}) SendDlgItemMessageW(dlg,id,WM_SETFONT,(WPARAM)heading,TRUE);
+        for(int id:{113,114,117,118,121,124,131,141}) SendDlgItemMessageW(dlg,id,WM_SETFONT,(WPARAM)heading,TRUE);
         DeleteObject(old);
         old=title;
         base.lfHeight=MulDiv(base.lfHeight,5,3);
@@ -59,14 +92,17 @@ inline bool highContrast() {
 inline void panel(HWND dlg) {
     PAINTSTRUCT ps{};
     HDC dc=BeginPaint(dlg,&ps);
-    RECT box{13,62,263,170};
+    RECT box{13,232,263,340};
     MapDialogRect(dlg,&box);
     int radius=(box.bottom-box.top)/8;
     auto edge=CreatePen(PS_SOLID,1,highContrast()?GetSysColor(COLOR_WINDOWTEXT):RGB(220,220,224));
     auto pen=SelectObject(dc,edge);
     auto fill=SelectObject(dc,GetSysColorBrush(COLOR_WINDOW));
     RoundRect(dc,box.left,box.top,box.right,box.bottom,radius,radius);
-    for(int y:{98,134}){
+    RECT galleryBox{13,59,263,176};
+    MapDialogRect(dlg,&galleryBox);
+    RoundRect(dc,galleryBox.left,galleryBox.top,galleryBox.right,galleryBox.bottom,radius,radius);
+    for(int y:{268,304}){
         RECT line{48,y,254,y};
         MapDialogRect(dlg,&line);
         MoveToEx(dc,line.left,line.top,nullptr);LineTo(dc,line.right,line.top);
@@ -102,9 +138,9 @@ inline void icon(const DRAWITEMSTRUCT &item) {
 }
 inline INT_PTR label(HDC dc,HWND control) {
     const int id=GetDlgCtrlID(control);
-    bool row=id>=120;
+    bool row=(id>=120 && id<=166) || id==116;
     SetBkMode(dc,TRANSPARENT);
-    bool detail=id==112 || id==122 || id==132 || id==142;
+    bool detail=id==115 || id==116 || id==112 || id==122 || id==132 || id==142;
     SetTextColor(dc,detail && !highContrast()?RGB(95,95,99):GetSysColor(row?COLOR_WINDOWTEXT:COLOR_BTNTEXT));
     return (INT_PTR)GetSysColorBrush(row?COLOR_WINDOW:COLOR_BTNFACE);
 }

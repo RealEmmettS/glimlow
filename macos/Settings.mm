@@ -1,5 +1,7 @@
 #import "SettingsWindow.h"
 #import "ScreenSaverSettings.h"
+#import "PreferredStyle.h"
+#include "gallery.h"
 
 static NSString *currentSaver() {
     NSAppleScript *read = [[NSAppleScript alloc] initWithSource:
@@ -195,16 +197,207 @@ static NSView *symbol(NSString *name, NSColor *color) {
     return tile;
 }
 
+// Use a real button for focus, keyboard actions and accessibility. The artwork
+// stays in the app binary so the gallery works without network access.
+@interface GLStyleButton : NSButton
+@end
+@implementation GLStyleButton
+- (instancetype)initWithIndex:(int)i target:(id)target {
+    if (!(self=[super initWithFrame:NSZeroRect])) return nil;
+    self.title = @(sf::names[i].data());
+    self.tag = i+1;
+    self.target = target;
+    self.action = @selector(change:);
+    self.bordered = NO;
+    [self setButtonType:NSButtonTypePushOnPushOff];
+    self.focusRingType = NSFocusRingTypeExterior;
+    [self setAccessibilityRole:NSAccessibilityRadioButtonRole];
+    [self setAccessibilityLabel:self.title];
+    using namespace sf::gallery;
+    NSBitmapImageRep *rep=[[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nil
+        pixelsWide:width pixelsHigh:height bitsPerSample:8 samplesPerPixel:3 hasAlpha:NO isPlanar:NO
+        colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:width*3 bitsPerPixel:24];
+    memcpy(rep.bitmapData,rgb[i],sizeof rgb[i]);
+    NSImage *image=[[NSImage alloc] initWithSize:NSMakeSize(width,height)];
+    [image addRepresentation:rep];
+    self.image=image;
+    self.imagePosition=NSImageAbove;
+    return self;
+}
+- (NSSize)intrinsicContentSize { return NSMakeSize(124,78); }
+- (void)drawRect:(NSRect)dirty {
+    BOOL chosen=self.state==NSControlStateValueOn;
+    NSColor *accent=NSColor.controlAccentColor;
+    NSRect frame=NSMakeRect(2,2,self.bounds.size.width-4,54);
+    NSBezierPath *outline=[NSBezierPath bezierPathWithRoundedRect:frame xRadius:7 yRadius:7];
+    [NSGraphicsContext saveGraphicsState];
+    [outline addClip];
+    [self.image drawInRect:frame fromRect:NSZeroRect operation:NSCompositingOperationSourceOver
+        fraction:self.highlighted?.72:1 respectFlipped:YES hints:nil];
+    [NSGraphicsContext restoreGraphicsState];
+    if(chosen) {
+        [accent setStroke];
+        outline.lineWidth=3;
+        [outline stroke];
+        NSRect marker=NSMakeRect(NSMaxX(frame)-22,6,18,18);
+        NSBezierPath *circle=[NSBezierPath bezierPathWithOvalInRect:marker];
+        [accent setFill]; [circle fill]; [NSColor.whiteColor setStroke]; [circle stroke];
+        NSBezierPath *check=[NSBezierPath bezierPath];
+        [check moveToPoint:NSMakePoint(NSMinX(marker)+4,15)];
+        [check lineToPoint:NSMakePoint(NSMinX(marker)+8,19)];
+        [check lineToPoint:NSMakePoint(NSMinX(marker)+14,11)];
+        check.lineWidth=2; [check stroke];
+    }
+    NSDictionary *attrs=@{NSFontAttributeName:[NSFont systemFontOfSize:12 weight:chosen?NSFontWeightBold:NSFontWeightMedium],
+        NSForegroundColorAttributeName:chosen?NSColor.controlAccentColor:NSColor.labelColor};
+    [self.title drawAtPoint:NSMakePoint(round((NSWidth(self.bounds)-[self.title sizeWithAttributes:attrs].width)/2),60)
+        withAttributes:attrs];
+}
+@end
+
+static NSBox *settingsGroup() {
+    NSBox *group = [NSBox new];
+    group.boxType = NSBoxCustom;
+    group.titlePosition = NSNoTitle;
+    group.borderWidth = 1;
+    group.cornerRadius = 14;
+    group.fillColor = NSColor.controlBackgroundColor;
+    group.borderColor = [NSColor.labelColor colorWithAlphaComponent:0.09];
+    group.contentViewMargins = NSZeroSize;
+    return group;
+}
+
 @implementation GLSettingsController {
+    NSString *_styleFile;
+    NSPopUpButton *_color;
+    NSSlider *_chaos;
+    NSTextField *_amount;
+    NSTextField *_playing;
+    NSArray<NSButton *> *_styles;
     NSTextField *_selection, *_delay, *_previous;
     NSButton *_activate, *_restore;
     NSStackView *_selected;
 }
 
-- (instancetype)init {
+- (void)displayPlaying:(sf::Art)style {
+    _playing.stringValue=[NSString stringWithFormat:@"Playing now · %s",sf::styleName(style).data()];
+}
+- (void)markChoice:(sf::Art)choice {
+    for(NSButton *button in _styles) {
+        BOOL selected=sf::styleAt((int)button.tag)==choice;
+        button.state=selected?NSControlStateValueOn:NSControlStateValueOff;
+        [button setAccessibilityValue:@(selected)];
+        button.needsDisplay=YES;
+    }
+}
+- (void)displayPreferences:(sf::Preferences)p {
+    [self markChoice:p.style];
+    [_color selectItemAtIndex:p.color];
+    _chaos.integerValue=p.chaos;
+    _amount.stringValue=[NSString stringWithFormat:@"%d",p.chaos];
+}
+- (void)change:(id)sender {
+    auto choice=gl::favorite(_styleFile);
+    sf::Setting setting=sf::Setting::Style;
+    if(sender==_color) {
+        setting=sf::Setting::Color;
+        choice.color=(int)_color.indexOfSelectedItem;
+    } else if(sender==_chaos) {
+        setting=sf::Setting::Chaos;
+        int level=(int)round(_chaos.doubleValue);
+        if(level==choice.chaos) return;
+        choice.chaos=level;
+    } else choice.style=sf::styleAt((int)[sender tag]);
+    if(!gl::saveFavorite(_styleFile,choice)) {
+        [self displayPreferences:gl::favorite(_styleFile)];
+        message(@"Couldn’t save your preferences",@"Check access to Glimlow’s Application Support folder and try again.");
+        return;
+    }
+    if(setting==sf::Setting::Chaos) _amount.stringValue=[NSString stringWithFormat:@"%d",choice.chaos];
+    else [self displayPreferences:choice];
+    if(setting==sf::Setting::Style) [self displayPlaying:choice.style];
+    if(self.playStyle) self.playStyle(choice,setting);
+}
+- (NSStackView *)appearanceControls {
+    _color=[[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    for(const auto& palette:sf::palettes) {
+        [_color addItemWithTitle:@(palette.name)];
+        if(_color.numberOfItems==1) continue;
+        NSColor *swatch=[NSColor colorWithHue:palette.hue/360. saturation:.8 brightness:.93 alpha:1];
+        _color.lastItem.image=[NSImage imageWithSize:NSMakeSize(14,14) flipped:NO drawingHandler:^BOOL(NSRect rect){
+            [swatch setFill]; [[NSBezierPath bezierPathWithOvalInRect:NSInsetRect(rect,1,1)] fill];return YES;
+        }];
+    }
+    _color.target=self;_color.action=@selector(change:);
+    [_color setAccessibilityLabel:@"Color Preferences"];
+    _color.toolTip=@"Center the palette on a color or use each style’s original colors.";
+    [_color.widthAnchor constraintEqualToConstant:168].active=YES;
+    NSView *space=[NSView new];
+    [space setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *color=[NSStackView stackViewWithViews:@[label(@"Color Preferences",13,NSFontWeightSemibold),space,_color]];
+    color.alignment=NSLayoutAttributeCenterY;
+    _chaos=[NSSlider sliderWithValue:50 minValue:0 maxValue:100 target:self action:@selector(change:)];
+    _chaos.continuous=YES;
+    [_chaos setAccessibilityLabel:@"Chaos"];
+    _chaos.toolTip=@"Change the speed and intensity of motion. 50 is the original motion.";
+    _amount=label(@"50",12,NSFontWeightMedium);
+    _amount.font=[NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightRegular];
+    [_amount.widthAnchor constraintEqualToConstant:27].active=YES;
+    [_chaos setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *motion=[NSStackView stackViewWithViews:@[label(@"Chaos",13,NSFontWeightSemibold),_amount,
+        label(@"Calm",11,NSFontWeightRegular),_chaos,label(@"Wild",11,NSFontWeightRegular)]];
+    motion.alignment=NSLayoutAttributeCenterY;
+    NSStackView *controls=[NSStackView stackViewWithViews:@[color,motion]];
+    controls.orientation=NSUserInterfaceLayoutOrientationVertical;
+    controls.alignment=NSLayoutAttributeLeading;
+    controls.spacing=7;
+    for(NSView *line in controls.arrangedSubviews) [line.widthAnchor constraintEqualToAnchor:controls.widthAnchor].active=YES;
+    return controls;
+}
+- (NSBox *)gallery {
+    NSBox *group=settingsGroup();
+    NSView *body=group.contentView;
+    NSButton *automatic=[NSButton radioButtonWithTitle:@"Automatic" target:self action:@selector(change:)];
+    automatic.tag=0;
+    NSTextField *detail=label(@"Cycle through all styles",12,NSFontWeightRegular);
+    detail.textColor=NSColor.secondaryLabelColor;
+    NSView *space=[NSView new];
+    [space setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *line=[NSStackView stackViewWithViews:@[automatic,space,detail]];
+    line.alignment=NSLayoutAttributeCenterY;
+    NSBox *rule=[NSBox new]; rule.boxType=NSBoxSeparator;
+    NSMutableArray *buttons=[NSMutableArray arrayWithObject:automatic];
+    for(int i=0;i<sf::count;i++) [buttons addObject:[[GLStyleButton alloc] initWithIndex:i target:self]];
+    _styles=buttons;
+    NSStackView *rows=[NSStackView stackViewWithViews:@[line,rule]];
+    rows.orientation=NSUserInterfaceLayoutOrientationVertical;
+    rows.alignment=NSLayoutAttributeLeading;
+    rows.spacing=7;
+    for(int i=1;i<=sf::count;i+=3){
+        NSStackView *tiles=[NSStackView stackViewWithViews:[buttons subarrayWithRange:NSMakeRange(i,3)]];
+        tiles.spacing=6;
+        tiles.distribution=NSStackViewDistributionFillEqually;
+        [rows addArrangedSubview:tiles];
+        [tiles.heightAnchor constraintEqualToConstant:78].active=YES;
+    }
+    [body addSubview:rows];
+    rows.translatesAutoresizingMaskIntoConstraints=NO;
+    for(NSView *line in rows.arrangedSubviews) [line.widthAnchor constraintEqualToAnchor:rows.widthAnchor].active=YES;
+    [NSLayoutConstraint activateConstraints:@[
+        [rows.topAnchor constraintEqualToAnchor:body.topAnchor constant:9],
+        [rows.bottomAnchor constraintEqualToAnchor:body.bottomAnchor constant:-8],
+        [rows.leadingAnchor constraintEqualToAnchor:body.leadingAnchor constant:12],
+        [rows.trailingAnchor constraintEqualToAnchor:body.trailingAnchor constant:-12]
+    ]];
+    return group;
+}
+
+- (instancetype)init { return [self initWithStyleFile:gl::styleFile()]; }
+- (instancetype)initWithStyleFile:(NSString *)path {
     NSWindow *window = [[GLSettingsWindow alloc] initWithContentRect:NSMakeRect(0,0,464,320)
         styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:NO];
     if (!(self = [super initWithWindow:window])) return nil;
+    _styleFile=path;
     window.title = @"Glimlow Settings";
     window.delegate = self;
     window.restorable = NO;
@@ -218,6 +411,15 @@ static NSView *symbol(NSString *name, NSColor *color) {
     [icon.heightAnchor constraintEqualToAnchor:icon.widthAnchor].active = YES;
     NSStackView *header = row(icon,textColumn(@"Glimlow",label(@"Version " GLIMLOW_VERSION,12,NSFontWeightRegular),21),
         [NSButton buttonWithTitle:@"Check for Updates…" target:self action:@selector(update:)]);
+    _playing=label(@"",12,NSFontWeightRegular);
+    _playing.textColor=NSColor.secondaryLabelColor;
+    [self displayPlaying:gl::favorite(path).style];
+    NSView *space=[NSView new];
+    [space setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *styles=[NSStackView stackViewWithViews:@[label(@"Preferred style",13,NSFontWeightSemibold),space,_playing]];
+    styles.alignment=NSLayoutAttributeCenterY;
+    NSBox *gallery=[self gallery];
+    NSStackView *controls=[self appearanceControls];
     NSTextField *heading = label(@"Screen Saver",13,NSFontWeightSemibold);
     _activate = [NSButton buttonWithTitle:@"Activate Glimlow" target:self action:@selector(activate:)];
     _activate.bezelColor = NSColor.controlAccentColor;
@@ -244,14 +446,7 @@ static NSView *symbol(NSString *name, NSColor *color) {
         row(symbol(@"timer",NSColor.systemIndigoColor),textColumn(@"Start after",_delay,13),timer),
         row(symbol(@"arrow.uturn.backward",NSColor.systemOrangeColor),textColumn(@"Previous saver",_previous,13),_restore)
     ];
-    NSBox *group = [NSBox new];
-    group.boxType = NSBoxCustom;
-    group.titlePosition = NSNoTitle;
-    group.borderWidth = 1;
-    group.cornerRadius = 14;
-    group.fillColor = NSColor.controlBackgroundColor;
-    group.borderColor = [NSColor.labelColor colorWithAlphaComponent:0.09];
-    group.contentViewMargins = NSZeroSize;
+    NSBox *group = settingsGroup();
     NSView *body = group.contentView;
     NSLayoutYAxisAnchor *top = body.topAnchor;
     for (NSStackView *line in lines) {
@@ -273,13 +468,13 @@ static NSView *symbol(NSString *name, NSColor *color) {
             [line.topAnchor constraintEqualToAnchor:top],
             [line.leadingAnchor constraintEqualToAnchor:body.leadingAnchor constant:14],
             [line.trailingAnchor constraintEqualToAnchor:body.trailingAnchor constant:-14],
-            [line.heightAnchor constraintEqualToConstant:62]
+            [line.heightAnchor constraintEqualToConstant:56]
         ]];
         top = line.bottomAnchor;
     }
     [top constraintEqualToAnchor:body.bottomAnchor].active = YES;
     NSView *view = window.contentView;
-    for (NSView *section in @[header,heading,group]) {
+    for (NSView *section in @[header,styles,gallery,controls,heading,group]) {
         section.translatesAutoresizingMaskIntoConstraints = NO;
         [view addSubview:section];
         [section.leadingAnchor constraintEqualToAnchor:view.leadingAnchor constant:22].active = YES;
@@ -287,7 +482,10 @@ static NSView *symbol(NSString *name, NSColor *color) {
     }
     [NSLayoutConstraint activateConstraints:@[
         [header.topAnchor constraintEqualToAnchor:view.topAnchor constant:16],
-        [heading.topAnchor constraintEqualToAnchor:header.bottomAnchor constant:18],
+        [styles.topAnchor constraintEqualToAnchor:header.bottomAnchor constant:12],
+        [gallery.topAnchor constraintEqualToAnchor:styles.bottomAnchor constant:7],
+        [controls.topAnchor constraintEqualToAnchor:gallery.bottomAnchor constant:11],
+        [heading.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:12],
         [group.topAnchor constraintEqualToAnchor:heading.bottomAnchor constant:8],
         [group.bottomAnchor constraintEqualToAnchor:view.bottomAnchor constant:-22],
         [view.widthAnchor constraintEqualToConstant:464]
@@ -298,6 +496,7 @@ static NSView *symbol(NSString *name, NSColor *color) {
 }
 
 - (void)refresh {
+    [self displayPreferences:gl::favorite(_styleFile)];
     [self displayPrevious:[NSUserDefaults.standardUserDefaults stringForKey:@"previousSaver"] delay:saverDelay()];
 }
 
@@ -340,9 +539,14 @@ static NSView *symbol(NSString *name, NSColor *color) {
 - (void)update:(id)sender { checkForUpdates(); }
 @end
 
-void showPreferences() {
-    static GLSettingsController *controller;
+static GLSettingsController *controller;
+void updatePlayingStyle(sf::Art playing) {
+    [controller displayPlaying:playing];
+}
+void showPreferences(sf::Art playing, GLStyleAction play) {
     if (!controller) controller = [GLSettingsController new];
+    controller.playStyle=play;
+    updatePlayingStyle(playing);
     NSWindow *window = controller.window;
     if (!window.isVisible) {
         NSWindow *parent = NSApp.mainWindow;

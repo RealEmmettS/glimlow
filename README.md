@@ -17,7 +17,7 @@ The release page lists the current installers for Glimlow. The website recommend
 | macOS | Glimlow-macOS-universal.pkg | macOS 13 or later, Apple Silicon or Intel, Metal |
 | Linux | DEB, RPM or AppImage for x64 and ARM64 | A modern X11 or Wayland desktop with OpenGL 3.3. GTK 4.8+ for native packages |
 
-Press **C** in the app to open Settings. **Check for Updates** is beside the version. The three rows below show automatic playback, the start delay and how to switch back or stop automatic playback. Press **Esc** to close Settings.
+Press **C** in the app to open Settings. **Check for Updates** is beside the version. The three Screen Saver rows show automatic playback, the start delay and how to switch back or stop automatic playback. Press **Esc** to close Settings.
 
 ### Install on Windows
 
@@ -25,7 +25,7 @@ Run the MSI as administrator and open Glimlow from Start. In Settings, choose **
 
 ### Install on macOS
 
-Run the PKG to install the app and screen saver. Press **C** or **⌘,** to open Glimlow Settings. The window shows the version and update check at the top, followed by the screen saver, start time and previous choice. Choose **Activate Glimlow** unless the window already shows **Selected**. Allow access to System Events if prompted. Glimlow asks macOS to select the saver and confirms the result. If macOS needs a manual choice, select **Open Screen Saver**, then choose **Custom** if shown and select **Glimlow**.
+Run the PKG to install the app and screen saver. Press **C** or **⌘,** to open Glimlow Settings. The window shows the version and update check at the top, followed by artwork controls and the three Screen Saver rows. Choose **Activate Glimlow** unless the window already shows **Selected**. Allow access to System Events if prompted. Glimlow asks macOS to select the saver and confirms the result. If macOS needs a manual choice, select **Open Screen Saver**, then choose **Custom** if shown and select **Glimlow**.
 
 **Configure Timer** opens **Wallpaper → Screen Saver** on macOS 26 and later. Set **Start Screen Saver** to the delay you want. On macOS 13–15 the timer is in **Lock Screen**. Choose a delay shorter than your display sleep interval so the artwork can appear. **Restore Previous Saver** returns to the saved selection and keeps Glimlow installed. If there’s no saved selection, **Choose Saver** opens the macOS picker. Close Settings with **Esc** or **⌘W** to return to the artwork.
 
@@ -37,15 +37,25 @@ In Settings, choose **Configure Timer**, enter the idle time in minutes, click *
 
 Automatic playback works with XScreenSaver idle reporting on X11, Wayland idle notifications or GNOME Mutter's idle monitor. For XScreenSaver itself, use `glimlow --root` as a custom program. Other desktop idle tools can launch `glimlow --saver`. Desktop policy controls locking, idle events and fullscreen placement.
 
+## Make Glimlow yours
+
+Press **C** to open Settings. These three choices take effect as you change them. Glimlow remembers them for your account on this computer, whether you launch the app or the screen saver starts when idle.
+
+- **Preferred style** shows six previews. Select one to keep it moving on every display without cycling. Each screen has its own view. Choose **Automatic** to bring back the rotation.
+- **Color Preferences** centers the palette on Red, Orange, Gold, Green, Teal, Blue, Violet or Pink while keeping variations in hue, shadow and light. **Auto** keeps each style’s original colors.
+- **Chaos** changes how fast and how strongly the shapes move. Slide toward Calm for a gentler drift or Wild for faster, more intricate motion. **50** is the original motion.
+
+For example, save Prism, then press **4** in the app to explore Bloom. The next launch opens directly on Prism. Changing the color or Chaos while you explore keeps Prism as your favorite. The browser demo lets you try the styles without saving a choice.
+
 ## Controls
 
 | In the app | What happens |
 | --- | --- |
 | Fullscreen icon, F11 or ⌃⌘F on Mac | Fill every connected display |
-| F | Advance one style, wrapping from Echo to Silk |
-| 1–6 | Pick Silk, Prism, Abyss, Bloom, Ember or Echo |
-| 0 | Resume automatic evolution |
-| C | Open screen saver settings and check for updates |
+| F | Advance one style for this session, wrapping from Echo to Silk |
+| 1–6 | Temporarily pick Silk, Prism, Abyss, Bloom, Ember or Echo |
+| 0 | Resume automatic evolution for this session |
+| C | Open artwork and screen saver settings and check for updates |
 | Esc | Leave fullscreen |
 
 Press F or use **Next style** in the website demo. The apps blend between styles over 2.6 seconds, even if you advance again mid-transition. Automatic evolution gives each style about six minutes to develop and three minutes to transform.

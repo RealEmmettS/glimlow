@@ -1,5 +1,6 @@
 #import <ScreenSaver/ScreenSaver.h>
 #import "Canvas.h"
+#import "PreferredStyle.h"
 @interface GlimlowSaverView : ScreenSaverView
 @end
 @implementation GlimlowSaverView {
@@ -17,6 +18,7 @@
     _since=_last=CACurrentMediaTime();_elapsed=0;
     _canvas=[[GLCanvas alloc] initWithFrame:self.bounds];
     if(_canvas){
+        _canvas->journey=sf::Journey(gl::favorite());
         NSUInteger index=[NSScreen.screens indexOfObject:self.window.screen];
         _canvas.index=index==NSNotFound?0:index;
         [self addSubview:_canvas];

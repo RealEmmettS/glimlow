@@ -61,13 +61,14 @@ static const char *source=
     self.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
     return self;
 }
+-(sf::Art)playingStyle { return journey.target; }
 -(BOOL)render:(double)time light:(float)light {
     NSSize size=[self convertSizeToBacking:self.bounds.size];
     if(size.width<1 || size.height<1) return NO;
     sf::Size s=sf::resolution(size.width,size.height,quality.scale);
     CGSize pixels=CGSizeMake(s.w,s.h);
     if(!CGSizeEqualToSize(self.drawableSize,pixels)) self.drawableSize=pixels;
-    auto f=sf::frame(time,(int)_index,size.width/size.height,light);
+    auto f=journey.appearance.render(time,(int)_index,size.width/size.height,light);
     journey.prepare(f,time,(int)_index);
     if(_windowed) {
         NSPoint p=[self convertPoint:self.window.mouseLocationOutsideOfEventStream fromView:nil];

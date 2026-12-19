@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Raw gallery pixels must be byte-identical on every build host.
+*.ppm binary

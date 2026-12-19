@@ -1,4 +1,5 @@
 #import "Canvas.h"
+#import "PreferredStyle.h"
 #import <IOKit/pwr_mgt/IOPMLib.h>
 #import <IOKit/ps/IOPowerSources.h>
 #import <IOKit/ps/IOPSKeys.h>
@@ -88,6 +89,7 @@ static bool onAC() {
 -(void)select:(sf::Art)art {
     GLCanvas *first=(GLCanvas*)_main.contentView;
     first->journey.select(_elapsed,0,art);
+    updatePlayingStyle(art);
     for(GLWindow *w in _screens) {
         GLCanvas *v=(GLCanvas*)w.contentView;
         v->journey.select(_elapsed,(int)v.index,art);
@@ -98,7 +100,15 @@ static bool onAC() {
 -(void)updateApp:(id)sender {checkForUpdates();}
 -(void)preferences:(id)sender {
     if(_full) [self toggle:nil];
-    showPreferences();
+    showPreferences(((GLCanvas*)_main.contentView).playingStyle, ^(sf::Preferences choice,sf::Setting setting){
+        if(setting==sf::Setting::Style) { [self select:choice.style]; return; }
+        GLCanvas *canvas=(GLCanvas*)self->_main.contentView;
+        canvas->journey.apply(self->_elapsed,0,choice,setting);
+        for(NSWindow *window in self->_screens){
+            GLCanvas *v=(GLCanvas*)window.contentView;
+            v->journey.apply(self->_elapsed,(int)v.index,choice,setting);
+        }
+    });
 }
 -(NSEvent*)event:(NSEvent*)e {
     if(NSApp.modalWindow || _main.attachedSheet || !e.window || (e.window!=_main && ![_screens containsObject:e.window])) return e;
@@ -177,6 +187,7 @@ static bool onAC() {
         item.tag=i;item.target=self;
     }
     _main=[self window:NSMakeRect(0,0,960,540) full:NO index:0];
+    ((GLCanvas*)_main.contentView)->journey=sf::Journey(gl::favorite());
     NSButton *zoom=[_main standardWindowButton:NSWindowZoomButton];zoom.target=self;zoom.action=@selector(toggle:);
     [_main center];[_main makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];
     [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown|NSEventMaskMouseMoved|NSEventMaskLeftMouseDown|NSEventMaskRightMouseDown|NSEventMaskScrollWheel handler:^NSEvent*(NSEvent *e){return [self event:e];}];

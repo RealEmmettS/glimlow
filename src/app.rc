@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <commctrl.h>
 100 ICON "@CMAKE_CURRENT_SOURCE_DIR@/src/app.ico"
 STRINGTABLE
 BEGIN
@@ -28,7 +29,7 @@ BEGIN
     END
 END
 
-201 DIALOGEX 0, 0, 276, 182
+201 DIALOGEX 0, 0, 276, 352
 STYLE DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Glimlow Settings"
 FONT 9, "Segoe UI"
@@ -37,22 +38,45 @@ BEGIN
   LTEXT "Glimlow", 111, 49, 9, 110, 16
   LTEXT "Version @PROJECT_VERSION@", 112, 49, 26, 110, 11
   PUSHBUTTON "Check for Updates...", 104, 165, 15, 98, 18
-  LTEXT "Screen Saver", 113, 13, 48, 250, 11
+  LTEXT "Preferred style", 114, 13, 46, 109, 11
+  RTEXT "", 115, 125, 46, 138, 11
+  CONTROL "Automatic", 150, "Button", BS_AUTORADIOBUTTON | WS_TABSTOP | WS_GROUP, 21, 63, 82, 12
+  RTEXT "Cycle through all styles", 116, 113, 63, 140, 11
+  CONTROL "", 161, "Static", SS_OWNERDRAW | SS_NOTIFY, 21, 80, 74, 31
+  CONTROL "", 151, "Button", BS_AUTORADIOBUTTON, 36, 112, 58, 12
+  CONTROL "", 162, "Static", SS_OWNERDRAW | SS_NOTIFY, 101, 80, 74, 31
+  CONTROL "", 152, "Button", BS_AUTORADIOBUTTON, 116, 112, 58, 12
+  CONTROL "", 163, "Static", SS_OWNERDRAW | SS_NOTIFY, 181, 80, 74, 31
+  CONTROL "", 153, "Button", BS_AUTORADIOBUTTON, 196, 112, 58, 12
+  CONTROL "", 164, "Static", SS_OWNERDRAW | SS_NOTIFY, 21, 127, 74, 31
+  CONTROL "", 154, "Button", BS_AUTORADIOBUTTON, 36, 159, 58, 12
+  CONTROL "", 165, "Static", SS_OWNERDRAW | SS_NOTIFY, 101, 127, 74, 31
+  CONTROL "", 155, "Button", BS_AUTORADIOBUTTON, 116, 159, 58, 12
+  CONTROL "", 166, "Static", SS_OWNERDRAW | SS_NOTIFY, 181, 127, 74, 31
+  CONTROL "", 156, "Button", BS_AUTORADIOBUTTON, 196, 159, 58, 12
+  LTEXT "Color Preferences", 117, 13, 182, 110, 12, WS_GROUP
+  COMBOBOX 170, 156, 179, 107, 135, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+  LTEXT "Chaos", 118, 13, 201, 35, 11
+  LTEXT "", 172, 49, 201, 19, 11
+  LTEXT "Calm", 173, 74, 201, 27, 11
+  CONTROL "", 171, "msctls_trackbar32", WS_TABSTOP | TBS_NOTICKS, 100, 198, 137, 16
+  RTEXT "Wild", 174, 238, 201, 25, 11
+  LTEXT "Screen Saver", 113, 13, 218, 250, 11
 
-  CONTROL "", 120, "Static", SS_OWNERDRAW, 22, 72, 18, 17
-  LTEXT "Default screen saver", 121, 48, 69, 107, 11
-  LTEXT "", 122, 48, 81, 107, 11, SS_ENDELLIPSIS | SS_NOPREFIX
-  PUSHBUTTON "Activate Glimlow", 101, 156, 71, 98, 18
-  CONTROL "", 123, "Static", SS_OWNERDRAW, 209, 76, 9, 8
-  RTEXT "Selected", 124, 219, 75, 35, 11
+  CONTROL "", 120, "Static", SS_OWNERDRAW, 22, 242, 18, 17
+  LTEXT "Default screen saver", 121, 48, 239, 107, 11
+  LTEXT "", 122, 48, 251, 107, 11, SS_ENDELLIPSIS | SS_NOPREFIX
+  PUSHBUTTON "Activate Glimlow", 101, 156, 241, 98, 18
+  CONTROL "", 123, "Static", SS_OWNERDRAW, 209, 246, 9, 8
+  RTEXT "Selected", 124, 219, 245, 35, 11
 
-  CONTROL "", 130, "Static", SS_OWNERDRAW, 22, 108, 18, 17
-  LTEXT "Start after", 131, 48, 105, 107, 11
-  LTEXT "", 132, 48, 117, 107, 11
-  PUSHBUTTON "Configure Timer...", 102, 156, 107, 98, 18
+  CONTROL "", 130, "Static", SS_OWNERDRAW, 22, 278, 18, 17
+  LTEXT "Start after", 131, 48, 275, 107, 11
+  LTEXT "", 132, 48, 287, 107, 11
+  PUSHBUTTON "Configure Timer...", 102, 156, 277, 98, 18
 
-  CONTROL "", 140, "Static", SS_OWNERDRAW, 22, 144, 18, 17
-  LTEXT "Previous saver", 141, 48, 141, 107, 11
-  LTEXT "", 142, 48, 153, 107, 11, SS_ENDELLIPSIS | SS_NOPREFIX
-  PUSHBUTTON "Restore Previous Saver", 103, 156, 143, 98, 18
+  CONTROL "", 140, "Static", SS_OWNERDRAW, 22, 314, 18, 17
+  LTEXT "Previous saver", 141, 48, 311, 107, 11
+  LTEXT "", 142, 48, 323, 107, 11, SS_ENDELLIPSIS | SS_NOPREFIX
+  PUSHBUTTON "Restore Previous Saver", 103, 156, 313, 98, 18
 END

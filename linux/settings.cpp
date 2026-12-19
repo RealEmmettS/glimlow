@@ -1,4 +1,6 @@
 #include "activation.h"
+#include "preferred_style.h"
+#include "gallery.h"
 #include <filesystem>
 #include <string>
 
@@ -65,14 +67,153 @@ GtkWidget *row(GtkWidget *icon,const char *title,GtkWidget *detail,GtkWidget *ac
     append(copy,label(title,header?"title-1":"heading"));
     append(copy,detail);
     append(line,icon);append(line,copy);append(line,action);
-    if(!header) {margins(line,14,6);gtk_widget_set_size_request(line,-1,56);}
+    if(!header) {margins(line,14,3);gtk_widget_set_size_request(line,-1,50);}
     return line;
 }
 
 struct Settings {
     GtkWindow *window;
     GtkWidget *activate,*active,*playback,*delay,*editor,*spin,*timer,*disable,*startup,*off;
+    void (*play)(sf::Preferences,sf::Setting);
+    GtkWidget *styles[sf::count+1],*checks[sf::count+1],*playing;
     int saved=0;
+    void markChoice(sf::Art choice) {
+        for(int i=0;i<=sf::count;i++) {
+            bool selected=sf::styleAt(i)==choice;
+            gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(styles[i]),selected);
+            if(selected) gtk_widget_add_css_class(styles[i],"suggested-action");
+            else gtk_widget_remove_css_class(styles[i],"suggested-action");
+            gtk_widget_set_opacity(checks[i],selected?1:0);
+        }
+    }
+    void displayPlaying(sf::Art style) {
+        auto text=std::string("Playing now · ")+sf::styleName(style).data();
+        gtk_label_set_text(GTK_LABEL(playing),text.c_str());
+    }
+    GtkWidget *color,*chaos,*amount;
+    bool updating=false;
+    void refreshAppearance(sf::Preferences p) {
+        updating=true;
+        markChoice(p.style);
+        gtk_drop_down_set_selected(GTK_DROP_DOWN(color),p.color);
+        gtk_range_set_value(GTK_RANGE(chaos),p.chaos);
+        gtk_label_set_text(GTK_LABEL(amount),std::to_string(p.chaos).c_str());
+        updating=false;
+    }
+    void choose(GtkWidget *button) {
+        if(updating) return;
+        auto choice=glimlow::favorite();
+        auto setting=sf::Setting::Style;
+        if(button==color) {
+            setting=sf::Setting::Color;
+            auto index=gtk_drop_down_get_selected(GTK_DROP_DOWN(color));
+            if(index>=sf::paletteCount) return;
+            choice.color=int(index);
+        } else if(button==chaos) {
+            setting=sf::Setting::Chaos;
+            choice.chaos=int(std::round(gtk_range_get_value(GTK_RANGE(chaos))));
+        } else {
+            choice.style=sf::styleAt(int(std::find(styles,styles+sf::count+1,button)-styles));
+        }
+        if(!glimlow::saveFavorite(choice)){
+            refreshAppearance(glimlow::favorite());
+            auto dialog=gtk_message_dialog_new(window,GTK_DIALOG_MODAL,GTK_MESSAGE_ERROR,GTK_BUTTONS_CLOSE,
+                "Couldn’t save your preferences. Check access to the Glimlow configuration folder.");
+            g_signal_connect_swapped(dialog,"response",G_CALLBACK(gtk_window_destroy),dialog);
+            gtk_window_present(GTK_WINDOW(dialog));
+            return;
+        }
+        if(setting==sf::Setting::Style) displayPlaying(choice.style);
+        refreshAppearance(choice);
+        play(choice,setting);
+    }
+    void appearanceControls(GtkWidget *root) {
+        auto palette=box(GTK_ORIENTATION_HORIZONTAL,8);
+        auto heading=label("Color Preferences","heading");
+        gtk_widget_set_hexpand(heading,TRUE);
+        const char *names[sf::paletteCount+1]{};
+        for(int i=0;i<sf::paletteCount;i++) names[i]=sf::palettes[i].name;
+        color=gtk_drop_down_new_from_strings(names);
+        gtk_widget_set_size_request(color,168,-1);
+        gtk_accessible_update_property(GTK_ACCESSIBLE(color),GTK_ACCESSIBLE_PROPERTY_LABEL,"Color Preferences",-1);
+        append(palette,heading);append(palette,color);
+        margins(palette,0,7);
+        append(root,palette);
+        auto motion=box(GTK_ORIENTATION_HORIZONTAL,8);
+        amount=label("50","dim-label");
+        gtk_label_set_width_chars(GTK_LABEL(amount),3);
+        chaos=gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL,0,100,1);
+        gtk_widget_set_hexpand(chaos,TRUE);
+        gtk_accessible_update_property(GTK_ACCESSIBLE(chaos),GTK_ACCESSIBLE_PROPERTY_LABEL,"Chaos",-1);
+        gtk_widget_set_tooltip_text(chaos,"Change the speed and intensity of motion. 50 is the original motion.");
+        append(motion,label("Chaos","heading"));append(motion,amount);
+        append(motion,label("Calm","dim-label"));append(motion,chaos);append(motion,label("Wild","dim-label"));
+        append(root,motion);
+        refreshAppearance(glimlow::favorite());
+        g_signal_connect(color,"notify::selected",G_CALLBACK(+[](GtkWidget *button,GParamSpec*,gpointer data){
+            static_cast<Settings*>(data)->choose(button);
+        }),this);
+        g_signal_connect(chaos,"value-changed",G_CALLBACK(+[](GtkWidget *button,gpointer data){
+            static_cast<Settings*>(data)->choose(button);
+        }),this);
+    }
+    void gallery(GtkWidget *root,sf::Art initial) {
+        auto heading=box(GTK_ORIENTATION_HORIZONTAL,8);
+        auto title=label("Preferred style","heading");
+        gtk_widget_set_hexpand(title,TRUE);
+        playing=label("","dim-label");
+        displayPlaying(initial);
+        append(heading,title);append(heading,playing);
+        margins(heading,0,9);
+        append(root,heading);
+        auto grid=gtk_grid_new();
+        gtk_grid_set_column_homogeneous(GTK_GRID(grid),TRUE);
+        gtk_grid_set_column_spacing(GTK_GRID(grid),8);
+        gtk_grid_set_row_spacing(GTK_GRID(grid),6);
+        append(root,grid);
+        for(int i=0;i<=sf::count;i++){
+            auto name=sf::styleName(sf::styleAt(i)).data();
+            auto button=styles[i]=gtk_toggle_button_new();
+            if(i) gtk_toggle_button_set_group(GTK_TOGGLE_BUTTON(button),GTK_TOGGLE_BUTTON(styles[0]));
+            gtk_accessible_update_property(GTK_ACCESSIBLE(button),GTK_ACCESSIBLE_PROPERTY_LABEL,name,-1);
+            auto content=box(GTK_ORIENTATION_VERTICAL,3);
+            auto caption=box(GTK_ORIENTATION_HORIZONTAL,5);
+            checks[i]=label("✓");
+            append(caption,checks[i]);append(caption,label(name));
+            if(i){
+                using namespace sf::gallery;
+                auto picture=gtk_drawing_area_new();
+                gtk_widget_set_size_request(picture,106,48);
+                auto pixels=gdk_pixbuf_new_from_data(rgb[i-1],GDK_COLORSPACE_RGB,FALSE,8,
+                    width,height,width*3,nullptr,nullptr);
+                gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(picture),
+                    [](GtkDrawingArea*,cairo_t *context,int w,int h,gpointer data){
+                        double scale=std::max(double(w)/width,double(h)/height);
+                        cairo_translate(context,(w-scale*width)/2,(h-scale*height)/2);
+                        cairo_scale(context,scale,scale);
+                        gdk_cairo_set_source_pixbuf(context,GDK_PIXBUF(data),0,0);
+                        cairo_paint(context);
+                    },pixels,g_object_unref);
+                append(content,picture);
+                gtk_widget_set_halign(caption,GTK_ALIGN_CENTER);
+                gtk_grid_attach(GTK_GRID(grid),button,(i-1)%3,1+(i-1)/3,1,1);
+            }else{
+                auto hint=label("Cycle through all styles", "dim-label");
+                gtk_widget_set_hexpand(hint,TRUE);
+                gtk_label_set_xalign(GTK_LABEL(hint),1);
+                append(caption,hint);
+                gtk_grid_attach(GTK_GRID(grid),button,0,0,3,1);
+            }
+            append(content,caption);
+            gtk_button_set_child(GTK_BUTTON(button),content);
+            gtk_widget_set_tooltip_text(button,name);
+            g_signal_connect(button,"clicked",G_CALLBACK(+[](GtkWidget *button,gpointer data){
+                static_cast<Settings*>(data)->choose(button);
+            }),this);
+        }
+        appearanceControls(root);
+    }
+
     void refresh(int minutes) {
         bool on=saved>0;
         gtk_widget_set_visible(activate,!on);
@@ -108,7 +249,7 @@ struct Settings {
 };
 }
 
-GtkWindow *showSettings(GtkWindow *parent){
+GtkWindow *showSettings(GtkWindow *parent,sf::Art initial,void (*play)(sf::Preferences,sf::Setting)){
     auto window=GTK_WINDOW(gtk_window_new());
     gtk_window_set_title(window,"Glimlow Settings");
     gtk_window_set_transient_for(window,parent);
@@ -123,10 +264,11 @@ GtkWindow *showSettings(GtkWindow *parent){
     }),window);
     gtk_widget_add_controller(GTK_WIDGET(window),keys);
     auto s=new Settings{window};
+    s->play=play;
     g_object_set_data_full(G_OBJECT(window),"settings",s,[](gpointer data){delete static_cast<Settings*>(data);});
     auto root=box(GTK_ORIENTATION_VERTICAL,0);
     gtk_window_set_child(window,root);
-    margins(root,22,20);
+    margins(root,22,14);
     // The same relative path works for native packages and mounted AppImages.
     auto file=std::filesystem::read_symlink("/proc/self/exe").parent_path().parent_path()
         / "share/icons/hicolor/256x256/apps/glimlow.png";
@@ -136,8 +278,9 @@ GtkWindow *showSettings(GtkWindow *parent){
     g_signal_connect(update,"clicked",G_CALLBACK(checkUpdates),window);
     auto version=label("Version " GLIMLOW_VERSION,"dim-label");
     append(root,row(icon,"Glimlow",version,update,true));
+    s->gallery(root,initial);
     auto heading=label("Screen Saver","heading");
-    gtk_widget_set_margin_top(heading,20);gtk_widget_set_margin_bottom(heading,9);
+    gtk_widget_set_margin_top(heading,12);gtk_widget_set_margin_bottom(heading,9);
     append(root,heading);
     auto group=gtk_frame_new(nullptr);
     gtk_widget_add_css_class(group,"view");

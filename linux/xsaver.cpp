@@ -1,5 +1,6 @@
 // XScreenSaver supplies the parent window and handles locking and dismissal.
 #include "render.h"
+#include "preferred_style.h"
 #include <epoxy/glx.h>
 #include <unistd.h>
 #include <chrono>
@@ -21,6 +22,7 @@ int xscreen(const char *parent) {
     auto ctx=glXCreateContext(d,v,nullptr,True);
     if(!ctx || !glXMakeCurrent(d,w,ctx))return 4;
     sf::GL gpu;
+    sf::Journey journey(glimlow::favorite());
     using Clock=std::chrono::steady_clock;
     auto start=Clock::now(),next=start;
     while(true){
@@ -35,8 +37,8 @@ int xscreen(const char *parent) {
         double t=std::chrono::duration<double>(Clock::now()-start).count();
         bool preview=b.width<640;
         int screen=std::max(0,atoi(getenv("XSCREENSAVER_SCREEN")?getenv("XSCREENSAVER_SCREEN"):"0"));
-        auto frame=sf::frame(t,screen,float(b.width)/b.height,sf::brightness(!preview,t));
-        sf::setWeights(frame,sf::automatic(t,screen));
+        auto frame=journey.appearance.render(t,screen,float(b.width)/b.height,sf::brightness(!preview,t));
+        journey.prepare(frame,t,screen);
         gpu.draw(b.width,b.height,frame);glXSwapBuffers(d,w);
         next+=std::chrono::microseconds(preview?66667:33333);
         auto delay=std::chrono::duration_cast<std::chrono::microseconds>(next-Clock::now()).count();

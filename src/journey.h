@@ -1,5 +1,5 @@
 #pragma once
-#include "scene.h"
+#include "appearance.h"
 
 namespace sf {
 constexpr double duration=2.6;
@@ -19,14 +19,22 @@ inline Art setWeights(Frame& f,const Weights& w) {
     int index=dominant(w);
     return w[index]==1 ? Art(index) : Art::Mixed;
 }
-static_assert(sizeof(Frame)==9*16);
+static_assert(sizeof(Frame)==10*16);
 
 // A single bounded history per display. Sampling before changing the target
 // makes rapid key presses continuous, even halfway through an automatic morph.
 struct Journey {
     double started=-duration;
     Weights source{};
-    Art target=Art::Evolve;
+    Art target;
+    // Startup has no previous frame to blend from. Only live changes use select().
+    Appearance appearance;
+    explicit Journey(Preferences initial={}):target(initial.style),appearance(initial) {}
+    void apply(double t,int screen,Preferences p,Setting setting) {
+        if(setting==Setting::Style) select(t,screen,p.style);
+        if(setting==Setting::Color) appearance.color(t,p.color);
+        if(setting==Setting::Chaos) appearance.chaos(t,p.chaos);
+    }
     Weights weights(double t,int screen) const {
         Weights w{};
         if(target==Art::Evolve) w=automatic(t,screen);
@@ -69,7 +77,7 @@ struct Quality {
 };
 
 inline bool presetKey(int key) {return key>='0' && key<='0'+count;}
-inline Art choiceForKey(int key) {return key=='0'?Art::Evolve:Art(key-'1');}
+inline Art choiceForKey(int key) {return styleAt(key-'0');}
 inline float idleLight(bool full,double now,double lastInput) {
     return brightness(full,std::max(0.,now-lastInput));
 }

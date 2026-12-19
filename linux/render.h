@@ -15,7 +15,7 @@ inline const char* fragment=
 ;
 struct GL {
     GLuint program=0,vao=0,framebuffer=0,color=0,query=0;
-    GLint uniforms[9]{};
+    GLint uniforms[10]{};
     bool pending=false;
     Size last{};
     Quality quality;
@@ -34,7 +34,7 @@ struct GL {
         glLinkProgram(program);glGetProgramiv(program,GL_LINK_STATUS,&ok);
         if(!ok){glGetProgramInfoLog(program,sizeof log,nullptr,log);throw std::runtime_error(log);}
         int i=0;
-        for(auto name:{"view","camera","waves","flow","tint","accents","ui","morph","extra"})
+        for(auto name:{"view","camera","waves","flow","tint","accents","ui","morph","extra","theme"})
             uniforms[i++]=glGetUniformLocation(program,name);
         glGenVertexArrays(1,&vao);glGenQueries(1,&query);
         glGenFramebuffers(1,&framebuffer);glGenRenderbuffers(1,&color);
@@ -68,7 +68,7 @@ struct GL {
         glViewport(0,0,size.w,size.h);
         glUseProgram(program);glBindVertexArray(vao);
         int index=0;
-        for(auto v:{f.view,f.camera,f.waves,f.flow,f.tint,f.accents,f.ui,f.mix,f.extra})
+        for(auto v:{f.view,f.camera,f.waves,f.flow,f.tint,f.accents,f.ui,f.mix,f.extra,f.theme})
             glUniform4f(uniforms[index++],v.x,v.y,v.z,v.w);
         if(!pending) glBeginQuery(GL_TIME_ELAPSED,query);
         glDrawArrays(GL_TRIANGLES,0,3);

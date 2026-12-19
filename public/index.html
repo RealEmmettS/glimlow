@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#09070e">
   <title>Glimlow | A living screensaver for your desktop</title>
-  <meta name="description" content="Give every monitor its own evolving artwork. Try six evolving fractals and get Glimlow for Windows, macOS or Linux.">
+  <meta name="description" content="Pick a favorite fractal, set a color theme and tune its motion. Try Glimlow for Windows, macOS or Linux.">
   <meta property="og:title" content="Glimlow">
   <meta property="og:description" content="A living screensaver for your desktop, drawn in real time. Try the interactive demo.">
   <meta property="og:type" content="website">
@@ -76,7 +76,7 @@
       <div class="console">
         <div>
           <h2 id="demo-heading">See the math move.</h2>
-          <p id="caption">Choose a style or press F for the next one.</p>
+          <p id="caption">Press F to explore. Save your favorite in the desktop app.</p>
           <div role="group" aria-label="Fractal styles" class="styles">
             <button data-mode="0" aria-pressed="false">Silk</button>
             <button data-mode="1" aria-pressed="false">Prism</button>
@@ -108,7 +108,7 @@
       </div>
       <div class="copy">
         <h2 id="displays-heading">Every screen gets its own view.</h2>
-        <p>Fill every monitor with a different variation. Each has its own colors, rhythm, and path through the same equation.</p>
+        <p>Let all six styles cycle or keep your favorite on every screen. Pick a color theme and turn Chaos up or down. Each display follows its own path.</p>
         <button class="text-action" data-dialog="performance">How it performs <svg aria-hidden="true" class="icon"><use href="#arrow"/></svg></button>
       </div>
     </div>
@@ -168,7 +168,9 @@
   <button class="round dismiss" aria-label="Close"><svg aria-hidden="true" class="icon"><use href="#close"/></svg></button>
   <h2 id="install-title">Set up Glimlow</h2>
   <p id="instructions"></p>
-  <p>Use the fullscreen icon to fill every display. Press <kbd>F</kbd> for the next style, <kbd>1</kbd>–<kbd>6</kbd> to pick one, <kbd>0</kbd> for automatic evolution and <kbd>Esc</kbd> to return.</p>
+  <p id="preferences">In the app, press <kbd>C</kbd> and choose a thumbnail under <strong>Preferred style</strong>. Every launch starts with that style. Choose <strong>Automatic</strong> to cycle through all six.</p>
+  <p><strong>Color Preferences</strong> sets the palette. Auto keeps the original colors. Slide <strong>Chaos</strong> from calm to wild, or leave it at 50 for the original motion.</p>
+  <p>For this session only, press <kbd>F</kbd> for the next style, <kbd>1</kbd>–<kbd>6</kbd> to pick one or <kbd>0</kbd> to cycle. Use the fullscreen icon to fill every display and <kbd>Esc</kbd> to return.</p>
   <a class="cta primary" data-download href="https://github.com/RealEmmettS/glimlow/releases/latest"><svg aria-hidden="true" class="icon"><use href="#download"/></svg><span>Choose download</span></a>
 </dialog>
 <dialog id="performance" aria-labelledby="performance-title">

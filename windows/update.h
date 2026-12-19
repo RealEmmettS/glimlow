@@ -69,7 +69,7 @@ inline void finish(HWND dlg,LPARAM param){
     else if(!result->msi.empty()){
         if((INT_PTR)ShellExecuteW(dlg,L"open",result->msi.c_str(),nullptr,nullptr,SW_SHOWNORMAL)<=32)
             MessageBoxW(dlg,L"Windows Installer could not start.",L"Glimlow",MB_OK);
-        else {auto parent=GetParent(dlg);EndDialog(dlg,0);DWORD pid=0;GetWindowThreadProcessId(parent,&pid);if(parent && pid==GetCurrentProcessId())PostMessageW(parent,WM_CLOSE,0,0);}
+        else {auto parent=GetParent(dlg);SendMessageW(dlg,WM_CLOSE,0,0);DWORD pid=0;GetWindowThreadProcessId(parent,&pid);if(parent && pid==GetCurrentProcessId())PostMessageW(parent,WM_CLOSE,0,0);}
     }else if(result->offer.newer){
         auto &v=result->offer.version;
         auto text=L"Glimlow "+std::wstring(v.begin(),v.end())+L" is available. Download and run the Windows MSI? This installs the app and screen saver, including when launched from a portable copy.";

@@ -1,4 +1,4 @@
-// Each pixel is a pure function of its location and nine small per-frame vectors.
+// Each pixel is a pure function of its location and ten small per-frame vectors.
 cbuffer Scene : register(b0) {
     float4 view;     // physical aspect ratio, brightness, slow oscillators
     float4 camera;   // rotation and offset
@@ -9,6 +9,7 @@ cbuffer Scene : register(b0) {
     float4 ui;       // window size in DIPs, hover and visibility
     float4 morph;
     float4 extra;
+    float4 theme;    // preferred hue in turns, strength (zero preserves original colors)
 };
 struct Pixel { float4 pos: SV_Position; float2 uv: TEXCOORD0; };
 Pixel Vertex(uint id: SV_VertexID) {
@@ -29,7 +30,23 @@ float3 honey() { return lerp(float3(1,.52,.25),float3(1,.80,.52),tint.z); }
 float4 presentArt(Pixel i,float3 c) {
     // Soft shoulder prevents hot regions from clipping to white.
     c=max(c,0);
-    c=c*c/(.52+c*c) * .83 + float3(.009,.015,.038);
+    c=c*c/(.52+c*c) * .83;
+    [branch] if(theme.y>0) {
+        // Preserve the intensity contours. Original pigments steer nearby
+        // hues, with cooler shadows, warmer glints and a slow tidal drift.
+        float peak=max(max(c.x,c.y),c.z);
+        float floorColor=min(min(c.x,c.y),c.z);
+        float chroma=(peak-floorColor)/max(.001,peak);
+        float pigment=dot(c,float3(-.039,.052,-.013))/max(.001,peak);
+        float hue=theme.x+.8*pigment+.103*(smoothstep(.1,.76,peak)-.47)
+            +.015*accents.x+.01*waves.z;
+        hue+=.073*smoothstep(.62,.84,peak);
+        float3 wheel=clamp(abs(frac(hue+float3(0,.666667,.333333))*6-3)-1,0,1);
+        float saturation=saturate(.42+.59*chroma-.21*peak);
+        float3 dye=lerp(float3(1,1,1),wheel,saturation);
+        c=lerp(c,peak*dye,theme.y*(.96-.12*chroma));
+    }
+    c+=float3(.009,.015,.038);
     c*=view.y;
     [branch] if (ui.w>0) {
         float2 p=abs((i.uv-float2(1,0))*ui.xy+float2(34,-34));

@@ -39,6 +39,56 @@ int main(int argc,char **argv) {
         try{update::check(bad,"mac.pkg","1.0.0");}catch(const std::runtime_error&){caught=true;}
         assert(caught);
     }
+    for(auto invalid:{"","Automatic","Mixed","1","Abyss!","prism","Prism "})
+        assert(preferredStyle(invalid)==Art::Evolve);
+    assert(preferredStyle(std::string_view("Prism\0",6))==Art::Evolve);
+    for(int slot=0;slot<=count;slot++) {
+        auto saved=styleAt(slot);
+        assert(saved==choiceForKey('0'+slot) && preferredStyle(styleName(saved))==saved);
+        for(int screen:{0,1,3}) {
+            Journey live({saved});
+            for(double t:{0.,.5,2.6,450.,1080.,5400.,86400.}) {
+                auto data=frame(t,screen,1);
+                if(!slot) assert(live.weights(t,screen)==automatic(t,screen));
+                else assert(live.prepare(data,t,screen)==saved && live.weights(t,screen)[slot-1]==1);
+            }
+            live.select(0,screen,live.next(0));
+            live.select(.5,screen,Art::Evolve);
+            assert(live.weights(4,screen)==automatic(4,screen));
+            Journey restarted(Preferences::decode(Preferences{saved}.encode()));
+            assert(restarted.target==saved);
+        }
+    }
+    for(auto invalid:{"","Prism","Echo Gold 101","Abyss Blue -1","Bloom Gray 2","Silk Auto 50x"})
+        assert(Preferences::decode(invalid)==Preferences{});
+    for(int color=0;color<paletteCount;color++) for(int level:{0,50,100}) {
+        Preferences p{Art::Prism,color,level};
+        assert(Preferences::decode(p.encode())==p);
+        Journey j(p);
+        auto f=j.appearance.render(0,1,1);
+        assert(f.theme.y==(color!=0) && f.theme.x==palettes[color].hue/360.f);
+        assert(std::abs(j.appearance.artTime(10)-(level==50?10.:level?40.:1.5))<1e-6);
+        j.select(10,1,Art::Echo);
+        j.apply(11,1,p,Setting::Color);
+        j.apply(12,1,p,Setting::Chaos);
+        assert(j.target==Art::Echo && j.weights(13,1)[int(Art::Echo)]==1);
+        j.apply(14,1,p,Setting::Style);
+        assert(j.target==Art::Prism && j.weights(17,1)[int(Art::Prism)]==1);
+    }
+    Journey interrupted;
+    for(int i=0;i<100;i++) {
+        double t=86400+i*.057;
+        auto before=interrupted.appearance.render(t,1,1);
+        Preferences p{Art::Silk,i%paletteCount,i%2?0:100};
+        interrupted.apply(t,1,p,Setting::Color);
+        interrupted.apply(t,1,p,Setting::Chaos);
+        auto after=interrupted.appearance.render(t,1,1);
+        assert(std::abs(before.waves.x-after.waves.x)<1e-5);
+        assert(std::abs(before.camera.x-after.camera.x)<1e-5);
+        assert(before.theme.y==after.theme.y);
+        assert(!before.theme.y || before.theme.x==after.theme.x);
+        assert(interrupted.weights(t,1)==automatic(t,1));
+    }
     Journey a,b;
     for(int n=0;n<2000;n++) {
         double t=n*.17;

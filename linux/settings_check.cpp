@@ -1,4 +1,6 @@
 #include "activation.h"
+#include "preferred_style.h"
+#include <filesystem>
 #include <cassert>
 #include <cstring>
 
@@ -17,6 +19,12 @@ static GtkWidget *find(GtkWidget *w,const char *text){
         if(auto found=find(child,text))return found;
     return nullptr;
 }
+static GtkWidget *control(GtkWidget *w,GType type) {
+    if(g_type_is_a(G_OBJECT_TYPE(w),type)) return w;
+    for(auto c=gtk_widget_get_first_child(w);c;c=gtk_widget_get_next_sibling(c))
+        if(auto found=control(c,type)) return found;
+    return nullptr;
+}
 static void settle(){
     for(int n=0;n<25;++n){
         while(g_main_context_iteration(nullptr,FALSE)){}
@@ -28,7 +36,7 @@ static void capture(GtkWindow *window,const char *file){
     auto paintable=gtk_widget_paintable_new(root);
     auto snapshot=gtk_snapshot_new();
     int w=gtk_widget_get_width(root),h=gtk_widget_get_height(root);
-    assert(w>350 && w<=560 && h>=240 && h<430);
+    assert(w>350 && w<=560 && h>=240 && h<680);
     gdk_paintable_snapshot(paintable,GDK_SNAPSHOT(snapshot),w,h);
     auto node=gtk_snapshot_free_to_node(snapshot);
     assert(node);
@@ -38,9 +46,13 @@ static void capture(GtkWindow *window,const char *file){
     g_object_unref(texture);gsk_render_node_unref(node);g_object_unref(paintable);
 }
 int main(){
+    char *test=g_dir_make_tmp("glimlow-test-XXXXXX",nullptr);
+    assert(test && g_setenv("XDG_CONFIG_HOME",test,TRUE));
     gtk_init();
+    assert(glimlow::styleFolder()==std::string(test)+"/glimlow");
+    static sf::Art playing=sf::Art::Evolve;
     auto owner=GTK_WINDOW(gtk_window_new());
-    auto window=showSettings(owner);
+    auto window=showSettings(owner,playing,[](sf::Preferences p,sf::Setting s){if(s==sf::Setting::Style)playing=p.style;});
     auto body=GTK_WIDGET(window);
     auto click=[&](const char *text){
         auto button=find(body,text);
@@ -58,6 +70,23 @@ int main(){
     assert(!saved && !writes && !find(body,"Disable Autostart") && find(body,"10 minutes"));
     assert(bounds("Check for Updates…")<bounds("Activate Glimlow"));
     assert(bounds("Activate Glimlow")<bounds("Configure Timer…"));
+    auto pick=[&](sf::Art style){
+        auto child=find(body,sf::styleName(style).data());
+        assert(child);
+        auto button=gtk_widget_get_ancestor(child,GTK_TYPE_TOGGLE_BUTTON);
+        assert(button);
+        g_signal_emit_by_name(button,"clicked");
+        assert(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(button)));
+        assert(glimlow::favorite().style==style && playing==style && !writes);
+    };
+    for(int i=1;i<=sf::count;i++) pick(sf::styleAt(i));
+    pick(sf::Art::Evolve);pick(sf::Art::Prism);
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(control(body,GTK_TYPE_DROP_DOWN)),5);
+    gtk_range_set_value(GTK_RANGE(control(body,GTK_TYPE_SCALE)),73);
+    auto prefs=glimlow::favorite();
+    assert(prefs.color==5 && prefs.chaos==73 && prefs.style==sf::Art::Prism && !writes);
+    settle();
+    assert(bounds("Silk")<bounds("Bloom") && bounds("Bloom")<bounds("Activate Glimlow"));
     capture(window,"linux-activate.png");
     click("Check for Updates…");assert(updates==1);
     click("Configure Timer…");
@@ -73,5 +102,6 @@ int main(){
     click("Save Timer");assert(writes==2 && saved==1 && find(body,"1 minute"));
     click("Disable Autostart");assert(writes==3 && !saved && find(body,"Activate Glimlow"));
     gtk_window_destroy(window);gtk_window_destroy(owner);
+    std::filesystem::remove_all(test);g_free(test);
     g_print("PASS: Settings, timer, activation, updates and autostart removal\n");
 }

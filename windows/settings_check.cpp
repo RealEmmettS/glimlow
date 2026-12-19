@@ -53,7 +53,17 @@ int main() {
     assert(duration(0)==L"Never" && duration(61)==L"1 minute 1 second" && duration(300)==L"5 minutes");
     assert(name(L"C:\\Windows\\System32\\ScreenFractal.scr",true)==L"Glimlow");
     assert(name(L"Other.scr",false)==L"Off");
-    HWND dlg=CreateDialogW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(201),nullptr,sf::configure);
+    // Redirect HKCU for this process only. A local test must never replace a user's choice.
+    auto test=L"Software\\GlimlowSettingsTest-"+std::to_wstring(GetCurrentProcessId());
+    HKEY root=nullptr;
+    DWORD disposition=0;
+    assert(RegCreateKeyExW(HKEY_CURRENT_USER,test.c_str(),0,nullptr,0,KEY_ALL_ACCESS,nullptr,&root,&disposition)==ERROR_SUCCESS);
+    assert(disposition==REG_CREATED_NEW_KEY);
+    assert(RegOverridePredefKey(HKEY_CURRENT_USER,root)==ERROR_SUCCESS);
+    sf::initSettings();
+    int applied=0;
+    Playback playback{sf::Art::Evolve,[&](sf::Preferences,sf::Setting){++applied;}};
+    HWND dlg=CreateDialogParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(201),nullptr,sf::configure,(LPARAM)&playback);
     assert(dlg);
     ShowWindow(dlg,SW_SHOW);
     auto view=reinterpret_cast<View*>(GetWindowLongPtrW(dlg,DWLP_USER));
@@ -64,6 +74,21 @@ int main() {
     assert(update.bottom<activate.top && activate.bottom<timer.top && timer.bottom<choose.top);
     assert(activate.left==timer.left && timer.left==choose.left && !view->restore);
     assert(!IsWindowVisible(GetDlgItem(dlg,124)));
+    assert(IsDlgButtonChecked(dlg,150)==BST_CHECKED && applied==0);
+    for(int i=1;i<=sf::count;i++) {
+        bounds(dlg,150+i);
+        SendMessageW(dlg,WM_COMMAND,MAKEWPARAM(160+i,STN_CLICKED),0);
+        assert(IsDlgButtonChecked(dlg,150+i)==BST_CHECKED && sf::favorite().style==sf::styleAt(i));
+    }
+    SendDlgItemMessageW(dlg,150,BM_CLICK,0,0);
+    assert(sf::favorite().style==sf::Art::Evolve);
+    SendDlgItemMessageW(dlg,152,BM_CLICK,0,0);
+    SendDlgItemMessageW(dlg,170,CB_SETCURSEL,5,0);
+    SendMessageW(dlg,WM_COMMAND,MAKEWPARAM(170,CBN_SELCHANGE),0);
+    SendDlgItemMessageW(dlg,171,TBM_SETPOS,TRUE,73);
+    SendMessageW(dlg,WM_HSCROLL,0,(LPARAM)GetDlgItem(dlg,171));
+    auto prefs=sf::favorite();
+    assert(prefs.style==sf::Art::Prism && prefs.color==5 && prefs.chaos==73 && applied>=10);
     capture(dlg,"windows-activate.bmp");
     view->display(dlg,L"Glimlow",true,L"5 minutes",L"Ribbons",true);
     RECT restore=bounds(dlg,103);
@@ -72,5 +97,9 @@ int main() {
     capture(dlg,"windows-selected.bmp");
     view->display(dlg,std::wstring(180,L'X'),false,L"1 minute",L"Off",true);
     assert(bounds(dlg,101).left==activate.left);
-    DestroyWindow(dlg);
+    SendMessageW(dlg,WM_CLOSE,0,0);
+    assert(!IsWindow(dlg));
+    assert(RegOverridePredefKey(HKEY_CURRENT_USER,nullptr)==ERROR_SUCCESS);
+    RegCloseKey(root);
+    assert(RegDeleteTreeW(HKEY_CURRENT_USER,test.c_str())==ERROR_SUCCESS);
 }

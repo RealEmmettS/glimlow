@@ -66,6 +66,10 @@ with sync_playwright() as p:
             assert primary.get_attribute('href').endswith('arm64.rpm')
             page.locator('[data-dialog="install"]').click()
             assert 'package' in page.locator('#instructions').inner_text()
+            assert all(text in page.locator('#install').inner_text() for text in
+                       ['Preferred style','Automatic','Color Preferences','Chaos','this session only'])
+            assert page.locator('#install').evaluate('d => d.scrollWidth <= d.clientWidth')
+            assert page.locator('.styles [aria-pressed=true]').inner_text()=='Abyss'
             page.keyboard.press('Escape')
             # Safari can leave focus on the document until the next scroll frame.
             # Exercise the shortcut in the same turn as a click for both controls.

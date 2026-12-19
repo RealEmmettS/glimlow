@@ -12,6 +12,7 @@
     sf::Journey journey;
     sf::Quality quality;
 }
+@property(readonly) sf::Art playingStyle;
 @property(nonatomic) NSInteger index;
 @property(nonatomic) BOOL windowed;
 -(instancetype)initWithFrame:(NSRect)frame;

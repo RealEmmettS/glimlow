@@ -10,6 +10,16 @@ The native hosts share the clocks in `src/scene.h` and the bounded transition st
 
 Edit `src/art.hlsl`, then run `python3 tools/shaders.py`. Windows compiles HLSL with FXC. The translator emits Metal and desktop GLSL headers at build time, plus checked-in WebGL and preset files for the static site. Keep the shader within the supported subset. Compare six reference frames on every renderer with `tests/visual.py`. It checks mean and 95th-percentile deviation in spatial color averages because individual escape-time pixels can vary across GPUs. Review motion before replacing a reference.
 
+## Artwork preferences
+
+The shared `Preferences` record stores the style name, palette name and Chaos from 0 to 100. For example, `Prism Teal 73` is independent of gallery order. A missing or malformed record falls back to Automatic, Auto and 50. Windows uses the Playback value under `HKCU\Software\Glimlow`. The native Mac app and the separately hosted saver read `~/Library/Application Support/Glimlow/playback` using the account’s actual home directory. Linux uses `$XDG_CONFIG_HOME/glimlow/playback` or the default under `~/.config`. Keep the playback record separate from system saver activation and the timer.
+
+Each new `Journey` starts with the saved target already selected. Only explicit changes in Settings update the record. Copy the active journey when adding a screen. Check the desktop, idle playback and preview, including a second start with the Linux watcher already running. Test a temporary keyboard choice, change color and motion, then restart and confirm the saved style. Verify that failures to save are visible.
+
+`Appearance` blends hues across the shorter arc of the color wheel and integrates speed as Chaos changes. Its clock only drives the artwork. Check `build-mac/GlimlowLab 960 540 90 2 40 5 73` for 90 BGRA frames of Prism with Teal and Chaos 73. Omit the two trailing arguments for the original reference frames. Check light and dark regions and detail across all six styles, including rapid slider changes.
+
+Run `python3 tools/gallery.py --refresh` with FFmpeg to update the native 240 × 108 previews from the HLSL artwork posters. CMake embeds the checked-in PPM files in registry order without a runtime image codec or network request.
+
 ## macOS
 
 Use Xcode with the macOS SDK, CMake 3.23+ and Python 3.10+. The local build targets macOS 13+, arm64 and x86_64. It uses AppKit, Metal, IOKit and a separate ScreenSaverView plug-in.

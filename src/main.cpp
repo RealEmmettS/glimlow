@@ -45,7 +45,22 @@ class App {
     std::vector<Display> displays;
     std::unique_ptr<Renderer> gpu;
     std::unique_ptr<Timing> timing;
-    Art art=Art::Evolve;
+    HWND dialog=nullptr;
+    settings::Playback playback{Art::Evolve,[this](Preferences prefs,Setting setting){
+        for(size_t i=0;i<displays.size();i++) displays[i].journey.apply(elapsed,int(i),prefs,setting);
+    }};
+    void showSettings() {
+        if(IsWindow(dialog)) {SetForegroundWindow(dialog);return;}
+        initSettings();
+        playback.playing=displays.front().journey.target;
+        dialog=CreateDialogParamW(instance,MAKEINTRESOURCEW(201),mainWindow,configure,reinterpret_cast<LPARAM>(&playback));
+        if(!dialog) {
+            MessageBoxW(mainWindow,L"Could not open Settings.",L"Glimlow",MB_ICONERROR);return;
+        }
+        // Keep pumping frames behind the dialog while it handles keyboard focus.
+        EnableWindow(mainWindow,FALSE);
+        ShowWindow(dialog,SW_SHOW);
+    }
 
     RECT restored{};
     HPOWERNOTIFY supply=nullptr, panel=nullptr;
@@ -104,7 +119,8 @@ class App {
             for(size_t n=1;n<rects.size();n++) {
                 auto hwnd=createWindow(rects[n],false);
                 displays.emplace_back(hwnd);
-                displays.back().journey.target=art;
+                displays.back().journey=displays.front().journey;
+                displays.back().journey.started=-duration;
                 ShowWindow(hwnd,SW_SHOWNOACTIVATE);
             }
         } else {
@@ -252,9 +268,9 @@ class App {
                 PostMessage(mainWindow,toggle,0,0);
             if(w=='C') {
                 if(full) exchange();
-                preferences(mainWindow);
+                showSettings();
             } else if(w=='F' || presetKey(int(w))) {
-                art=w=='F'?displays.front().journey.next(elapsed):choiceForKey(int(w));
+                auto art=w=='F'?displays.front().journey.next(elapsed):choiceForKey(int(w));
                 int screen=0;
                 for(auto& d:displays) d.journey.select(elapsed,screen++,art);
             }
@@ -324,6 +340,7 @@ void App::run() {
     if(preview() && !IsWindow(options.parent)) return;
     mainWindow=createWindow(restored,true);
     displays.emplace_back(mainWindow);
+    displays.front().journey=Journey(favorite());
     GetCursorPos(&lastMouse);
     supply=RegisterPowerSettingNotification(mainWindow,&GUID_ACDC_POWER_SOURCE,DEVICE_NOTIFY_WINDOW_HANDLE);
     panel=RegisterPowerSettingNotification(mainWindow,&GUID_SESSION_DISPLAY_STATUS,DEVICE_NOTIFY_WINDOW_HANDLE);
@@ -338,6 +355,7 @@ void App::run() {
         MSG m{};
         while(running && PeekMessage(&m,nullptr,0,0,PM_REMOVE)) {
             if(m.message==WM_QUIT) quit();
+            else if(IsWindow(dialog) && IsDialogMessageW(dialog,&m)) continue;
             else if(m.hwnd==mainWindow && m.message==toggle) exchange();
             else if(m.hwnd==mainWindow && m.message==reconfigure) layout();
             else {TranslateMessage(&m);DispatchMessage(&m);}

@@ -30,3 +30,16 @@ else()
         message(FATAL_ERROR "Supported platforms are Windows, macOS and Linux.")
     endif()
 endif()
+
+# A single generated header keeps thumbnails offline and out of the saver plug-in.
+file(GLOB posters CONFIGURE_DEPENDS src/previews/*.ppm)
+add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/gallery.h"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/gallery.py" "${CMAKE_CURRENT_BINARY_DIR}/gallery.h"
+    DEPENDS tools/gallery.py src/presets.def ${posters} VERBATIM)
+add_custom_target(Gallery DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/gallery.h")
+foreach(host IN ITEMS Glimlow glimlow SettingsWindowCheck)
+    if(TARGET ${host})
+        add_dependencies(${host} Gallery)
+        target_include_directories(${host} PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}")
+    endif()
+endforeach()

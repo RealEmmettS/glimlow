@@ -5,7 +5,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 source = (root/'src/art.hlsl').read_text()
 fields = re.findall(r'^    float4 (\w+);', source.split('};')[0], re.M)
-assert len(fields)==9
+assert len(fields)==10
 body = source[source.index('float2 rotate('):source.index('// Native entry points')]
 body = re.sub(r'\[(unroll|loop|branch)\] ', '', body)
 body = body.replace('Pixel i','float2 uv').replace('i.uv','uv').replace('(i,','(uv,')
@@ -17,7 +17,7 @@ def floats(line):
     line=re.sub(r'\bn([<>])', r'float(n)\1',line)
     return re.sub(r'(?<![.\w])(\d+)(?![.\w])',r'\1.0',line)
 body='\n'.join(map(floats,body.splitlines())).replace('1e9','1.0e9')
-body=body.replace('rcp(1.0+grad*4.0)','(1.0/(1.0+grad*4.0))').replace('lerp(', 'mix(')
+body=body.replace('rcp(1.0+grad*4.0)','(1.0/(1.0+grad*4.0))').replace('lerp(', 'mix(').replace('frac(', 'fract(')
 banner='// Generated from src/art.hlsl by tools/shaders.py.\n'
 
 def glsl(web):

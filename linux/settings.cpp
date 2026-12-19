@@ -111,7 +111,12 @@ struct Settings {
             choice.color=int(index);
         } else if(button==chaos) {
             setting=sf::Setting::Chaos;
-            choice.chaos=int(std::round(gtk_range_get_value(GTK_RANGE(chaos))));
+            int level=sf::snapChaos(gtk_range_get_value(GTK_RANGE(chaos)));
+            updating=true;
+            gtk_range_set_value(GTK_RANGE(chaos),level);
+            updating=false;
+            if(level==choice.chaos) return;
+            choice.chaos=level;
         } else {
             choice.style=sf::styleAt(int(std::find(styles,styles+sf::count+1,button)-styles));
         }
@@ -142,7 +147,8 @@ struct Settings {
         auto motion=box(GTK_ORIENTATION_HORIZONTAL,8);
         amount=label("50","dim-label");
         gtk_label_set_width_chars(GTK_LABEL(amount),3);
-        chaos=gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL,0,100,1);
+        chaos=gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL,0,100,sf::chaosStep);
+        gtk_range_set_increments(GTK_RANGE(chaos),sf::chaosStep,10);
         gtk_widget_set_hexpand(chaos,TRUE);
         gtk_accessible_update_property(GTK_ACCESSIBLE(chaos),GTK_ACCESSIBLE_PROPERTY_LABEL,"Chaos",-1);
         gtk_widget_set_tooltip_text(chaos,"Change the speed and intensity of motion. 50 is the original motion.");

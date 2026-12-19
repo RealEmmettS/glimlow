@@ -25,6 +25,10 @@ inline constexpr Palette palettes[]={
     {"Blue",214},{"Violet",265},{"Pink",329}
 };
 constexpr int paletteCount=int(std::size(palettes));
+constexpr int chaosStep=5;
+inline int snapChaos(double value) {
+    return chaosStep*int(std::round(std::clamp(value,0.,100.)/chaosStep));
+}
 enum class Setting { Style, Color, Chaos };
 
 struct Preferences {
@@ -44,7 +48,7 @@ struct Preferences {
         auto result=std::from_chars(number.data(),number.data()+number.size(),level);
         if(result.ec!=std::errc{} || result.ptr!=number.data()+number.size() || level<0 || level>100) return {};
         for(int i=0;i<paletteCount;i++)
-            if(name==palettes[i].name) return {preferredStyle(text.substr(0,first)),i,level};
+            if(name==palettes[i].name) return {preferredStyle(text.substr(0,first)),i,snapChaos(level)};
         return {};
     }
 };

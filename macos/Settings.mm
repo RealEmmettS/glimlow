@@ -304,7 +304,8 @@ static NSBox *settingsGroup() {
         choice.color=(int)_color.indexOfSelectedItem;
     } else if(sender==_chaos) {
         setting=sf::Setting::Chaos;
-        int level=(int)round(_chaos.doubleValue);
+        int level=sf::snapChaos(_chaos.doubleValue);
+        _chaos.integerValue=level;
         if(level==choice.chaos) return;
         choice.chaos=level;
     } else choice.style=sf::styleAt((int)[sender tag]);
@@ -338,6 +339,9 @@ static NSBox *settingsGroup() {
     color.alignment=NSLayoutAttributeCenterY;
     _chaos=[NSSlider sliderWithValue:50 minValue:0 maxValue:100 target:self action:@selector(change:)];
     _chaos.continuous=YES;
+    _chaos.numberOfTickMarks=100/sf::chaosStep+1;
+    _chaos.allowsTickMarkValuesOnly=YES;
+    _chaos.altIncrementValue=sf::chaosStep;
     [_chaos setAccessibilityLabel:@"Chaos"];
     _chaos.toolTip=@"Change the speed and intensity of motion. 50 is the original motion.";
     _amount=label(@"50",12,NSFontWeightMedium);

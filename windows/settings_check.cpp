@@ -85,10 +85,14 @@ int main() {
     SendDlgItemMessageW(dlg,152,BM_CLICK,0,0);
     SendDlgItemMessageW(dlg,170,CB_SETCURSEL,5,0);
     SendMessageW(dlg,WM_COMMAND,MAKEWPARAM(170,CBN_SELCHANGE),0);
+    assert(SendDlgItemMessageW(dlg,171,TBM_GETLINESIZE,0,0)==5);
+    SendDlgItemMessageW(dlg,171,TBM_SETPOS,TRUE,72);
+    SendMessageW(dlg,WM_HSCROLL,0,(LPARAM)GetDlgItem(dlg,171));
+    assert(SendDlgItemMessageW(dlg,171,TBM_GETPOS,0,0)==70);
     SendDlgItemMessageW(dlg,171,TBM_SETPOS,TRUE,73);
     SendMessageW(dlg,WM_HSCROLL,0,(LPARAM)GetDlgItem(dlg,171));
     auto prefs=sf::favorite();
-    assert(prefs.style==sf::Art::Prism && prefs.color==5 && prefs.chaos==73 && applied>=10);
+    assert(prefs.style==sf::Art::Prism && prefs.color==5 && prefs.chaos==75 && applied>=10);
     capture(dlg,"windows-activate.bmp");
     view->display(dlg,L"Glimlow",true,L"5 minutes",L"Ribbons",true);
     RECT restore=bounds(dlg,103);

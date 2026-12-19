@@ -43,7 +43,7 @@ Press **C** to open Settings. These three choices take effect as you change them
 
 - **Preferred style** shows six previews. Select one to keep it moving on every display without cycling. Each screen has its own view. Choose **Automatic** to bring back the rotation.
 - **Color Preferences** centers the palette on Red, Orange, Gold, Green, Teal, Blue, Violet or Pink while keeping variations in hue, shadow and light. **Auto** keeps each style’s original colors.
-- **Chaos** changes how fast and how strongly the shapes move. Slide toward Calm for a gentler drift or Wild for faster, more intricate motion. **50** is the original motion.
+- **Chaos** changes how fast and how strongly the shapes move. The slider moves in steps of 5 from 0 to 100. Slide toward Calm for a gentler drift or Wild for faster, more intricate motion. **50** is the original motion.
 
 For example, save Prism, then press **4** in the app to explore Bloom. The next launch opens directly on Prism. Changing the color or Chaos while you explore keeps Prism as your favorite. The browser demo lets you try the styles without saving a choice.
 

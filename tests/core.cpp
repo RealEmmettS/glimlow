@@ -61,6 +61,12 @@ int main(int argc,char **argv) {
     }
     for(auto invalid:{"","Prism","Echo Gold 101","Abyss Blue -1","Bloom Gray 2","Silk Auto 50x"})
         assert(Preferences::decode(invalid)==Preferences{});
+    for(int i=0;i<=100;i++) {
+        int snapped=snapChaos(i);
+        assert(snapped%5==0 && std::abs(snapped-i)<=2);
+        assert(Preferences::decode("Silk Blue "+std::to_string(i)).chaos==snapped);
+    }
+    assert(snapChaos(2.49)==0 && snapChaos(2.5)==5 && snapChaos(99.9)==100);
     for(int color=0;color<paletteCount;color++) for(int level:{0,50,100}) {
         Preferences p{Art::Prism,color,level};
         assert(Preferences::decode(p.encode())==p);

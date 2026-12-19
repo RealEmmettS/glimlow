@@ -56,10 +56,13 @@ int main() {
         assert(palette.numberOfItems==sf::paletteCount && chaos.integerValue==50);
         [palette selectItemWithTitle:@"Teal"];
         [palette sendAction:palette.action to:palette.target];
+        assert(chaos.numberOfTickMarks==21 && chaos.allowsTickMarkValuesOnly);
+        assert([chaos closestTickMarkValueToValue:72]==70);
+        assert([chaos closestTickMarkValueToValue:73]==75);
         chaos.integerValue=73;
         [chaos sendAction:chaos.action to:chaos.target];
         auto saved=gl::favorite(path);
-        assert(saved.style==sf::Art::Prism && saved.chaos==73 && saved.color==5);
+        assert(saved.style==sf::Art::Prism && saved.chaos==75 && chaos.integerValue==75 && saved.color==5);
         GLSettingsController *other=[[GLSettingsController alloc] initWithStyleFile:path];
         assert(button(other.window.contentView,@"Prism").state==NSControlStateValueOn);
         assert(!window.defaultButtonCell);

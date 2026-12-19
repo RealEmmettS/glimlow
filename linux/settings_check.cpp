@@ -82,9 +82,14 @@ int main(){
     for(int i=1;i<=sf::count;i++) pick(sf::styleAt(i));
     pick(sf::Art::Evolve);pick(sf::Art::Prism);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(control(body,GTK_TYPE_DROP_DOWN)),5);
-    gtk_range_set_value(GTK_RANGE(control(body,GTK_TYPE_SCALE)),73);
+    auto slider=GTK_RANGE(control(body,GTK_TYPE_SCALE));
+    assert(gtk_adjustment_get_step_increment(gtk_range_get_adjustment(slider))==5);
+    gtk_range_set_value(slider,72);
+    assert(gtk_range_get_value(slider)==70 && glimlow::favorite().chaos==70);
+    gtk_range_set_value(slider,73);
+    assert(gtk_range_get_value(slider)==75);
     auto prefs=glimlow::favorite();
-    assert(prefs.color==5 && prefs.chaos==73 && prefs.style==sf::Art::Prism && !writes);
+    assert(prefs.color==5 && prefs.chaos==75 && prefs.style==sf::Art::Prism && !writes);
     settle();
     assert(bounds("Silk")<bounds("Bloom") && bounds("Bloom")<bounds("Activate Glimlow"));
     capture(window,"linux-activate.png");

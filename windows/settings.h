@@ -47,6 +47,9 @@ inline void changePreference(HWND dlg,settings::View &view,Setting setting,int n
         prefs.color=n;
     }
     if(setting==Setting::Chaos) {
+        int snapped=snapChaos(n);
+        if(n!=snapped) SendDlgItemMessageW(dlg,171,TBM_SETPOS,TRUE,snapped);
+        n=snapped;
         if(n==prefs.chaos)return;
         prefs.chaos=n;
     }
@@ -94,6 +97,8 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
         for(auto palette:palettes)
             SendDlgItemMessageW(dlg,170,CB_ADDSTRING,0,(LPARAM)settings::wide(palette.name).c_str());
         SendDlgItemMessageW(dlg,171,TBM_SETRANGE,FALSE,MAKELONG(0,100));
+        SendDlgItemMessageW(dlg,171,TBM_SETLINESIZE,0,chaosStep);
+        SendDlgItemMessageW(dlg,171,TBM_SETPAGESIZE,0,10);
         displayPreferences(dlg,*view,favorite());
         refresh(dlg,*view);
         return TRUE;

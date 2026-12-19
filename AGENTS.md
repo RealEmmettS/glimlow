@@ -9,6 +9,7 @@ Update README.md, AGENTS.md and CLAUDE.md as part of the change that affects the
 - Keep the Preferred style gallery, Color Preferences and Chaos slider in all native Settings windows. Use the same registry order, labeled keyboard controls and a visible selection. Regenerate the offline thumbnails from the artwork posters with `python3 tools/gallery.py --refresh` when the posters change.
 - Load the account’s preferences before the first frame of every app, saver and preview start, including repeated Linux idle sessions and XScreenSaver. Save gallery clicks immediately and transition smoothly. F, 1–6 and 0 affect only this session. Changing the palette or motion must preserve a temporary style.
 - Default to Automatic, Auto colors and Chaos 50. Keep color variation and shading in the shared HLSL. Snap Chaos to multiples of 5 from 0 to 100. Chaos changes artwork motion independently of style rotation, transitions, dimming and idle timing. Check rapid changes, multiple displays, restart, invalid data and the original reference frames.
+- Keep Ember’s entire rotated view below the Burning Ship boundary at `k.y = 0`. Check all four corners at maximum zoom out and pan in portrait, landscape and ultrawide views. Refresh the poster, recording, thumbnail and visual reference together when changing the camera.
 
 ## Settings and updates
 

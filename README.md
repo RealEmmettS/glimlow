@@ -47,6 +47,8 @@ Press **C** to open Settings. These three choices take effect as you change them
 
 For example, save Prism, then press **4** in the app to explore Bloom. The next launch opens directly on Prism. Changing the color or Chaos while you explore keeps Prism as your favorite. The browser demo lets you try the styles without saving a choice.
 
+Press **5** to try Ember. Its camera follows the glowing branches and adjusts to each display’s shape as it rotates, keeping the straight edge of the fractal offscreen.
+
 ## Controls
 
 | In the app | What happens |

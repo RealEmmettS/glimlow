@@ -175,10 +175,16 @@ float3 bloom(float2 p) {
     }
     return c;
 }
-// Burning Ship, with a moving cross-section through the folded escape set.
+// The Burning Ship filaments end at k.y = 0. Fit the rotated viewport
+// inside the negative half-plane, preserving the same scale on both axes.
+float2 emberCamera(float2 p) {
+    float reach=dot(plane(float2(1,1)),abs(flow.yx));
+    float span=.021+.004*waves.z;
+    float2 center=float2(-1.760+.011*waves.x,-.030+.003*waves.w);
+    return center+rotate(p,flow.xy)*(span/reach);
+}
 float3 ember(float2 p) {
-    float2 k=float2(-1.765,-.041)+rotate(p*(.035+.014*waves.z),flow.xy)
-        +float2(.018*waves.x,.006*waves.w);
+    float2 k=emberCamera(p);
     float2 z=float2(0,0);
     float3 c=float3(0,0,0);
     float fuel=1;

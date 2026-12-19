@@ -6,6 +6,39 @@ import threading,sys,json,re
 from playwright.sync_api import sync_playwright
 from visual import compare
 
+def check_ember_camera(page):
+    # Sample the real shader at all four corners, including simultaneous
+    # extremes of the two independent waves controlling zoom and vertical pan.
+    source=Path('public/field.frag').read_text().split('void main()')[0]+"""
+    void main() {
+        vec2 corner=step(vec2(.5),coord);
+        float y=emberCamera(plane(corner)).y;
+        frag=vec4(y < -.001 ? 1. : 0.,0.,0.,1.);
+    }
+    """
+    page.route('**/field.frag',lambda r:r.fulfill(body=source),times=1)
+    page.evaluate("""async () => {
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=2;
+        const {renderer}=await import('./demo.js');
+        await renderer(canvas);
+        const gl=canvas.getContext('webgl2');
+        const uniform=name=>gl.getUniformLocation(gl.getParameter(gl.CURRENT_PROGRAM),name);
+        const view=uniform('view'), flow=uniform('flow'), waves=uniform('waves');
+        const pixels=new Uint8Array(16);
+        for (const aspect of [1/8,9/16,1,16/9,1308/562,32/9,8])
+        for (const angle of [.21,.36,.51])
+        for (const zoom of [-1,1]) for (const pan of [-1,1]) {
+            gl.uniform4f(view,aspect,1,0,0);
+            gl.uniform4f(flow,Math.cos(angle),Math.sin(angle),0,0);
+            gl.uniform4f(waves,0,0,zoom,pan);
+            gl.drawArrays(gl.TRIANGLES,0,3);
+            gl.readPixels(0,0,2,2,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+            if (![0,4,8,12].every(i=>pixels[i]===255))
+                throw Error(`Ember boundary visible at ${aspect}, ${angle}, ${zoom}, ${pan}`);
+        }
+    }""")
+
 server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory='public'))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 base=f'http://127.0.0.1:{server.server_port}/'
@@ -120,6 +153,7 @@ with sync_playwright() as p:
                         }""",[index,len(presets)])
                         raw=bytes(pixels)
                         compare(index+1,b''.join(raw[r*768:(r+1)*768] for r in reversed(range(108))))
+                    check_ember_camera(page)
             assert not errors,errors
             page.close()
         page=browser.new_page(reduced_motion='reduce')

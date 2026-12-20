@@ -69,7 +69,7 @@ GtkWidget *row(GtkWidget *icon,const char *title,GtkWidget *detail,GtkWidget *ac
     append(copy,label(title,header?"title-1":"heading"));
     append(copy,detail);
     append(line,icon);append(line,copy);append(line,action);
-    if(!header) {margins(line,14,3);gtk_widget_set_size_request(line,-1,50);}
+    if(!header) {margins(line,14,1);gtk_widget_set_size_request(line,-1,44);}
     return line;
 }
 
@@ -215,7 +215,7 @@ struct Settings {
         gtk_widget_set_size_request(color,168,-1);
         gtk_accessible_update_property(GTK_ACCESSIBLE(color),GTK_ACCESSIBLE_PROPERTY_LABEL,"Color Preferences",-1);
         append(palette,heading);append(palette,color);
-        margins(palette,0,4);
+        margins(palette,0,2);
         append(root,palette);
         auto motion=box(GTK_ORIENTATION_HORIZONTAL,8);
         amount=label("50","dim-label");
@@ -238,7 +238,7 @@ struct Settings {
         gtk_widget_set_hexpand(audioStatus,TRUE);
         append(sound,label("System audio","heading"));append(sound,audioStatus);append(sound,audio);
         append(root,sound);
-        append(root,label("Processed locally this session, including calls and alerts. No microphone.","dim-label"));
+        append(root,label("Local only. Includes calls and alerts. No microphone.","dim-label"));
         gtk_widget_set_name(color,"palette");
         gtk_widget_set_name(order,"order");
         gtk_widget_set_name(audio,"audio");
@@ -252,7 +252,7 @@ struct Settings {
         }),this);
     }
     void gallery(GtkWidget *root,sf::Art initial) {
-        auto heading=box(GTK_ORIENTATION_HORIZONTAL,8);
+        auto heading=box(GTK_ORIENTATION_HORIZONTAL,5);
         auto action=[this](const char *title) {
             auto button=gtk_button_new_with_label(title);
             g_signal_connect(button,"clicked",G_CALLBACK(+[](GtkWidget *button,gpointer data){
@@ -274,7 +274,7 @@ struct Settings {
         playing=label("","dim-label");
         displayPlaying(initial);
         for(auto child:{galleryTitle,back,pageNumber,next,playing}) append(heading,child);
-        margins(heading,0,4);
+        margins(heading,0,2);
         append(root,heading);
         auto rotation=box(GTK_ORIENTATION_HORIZONTAL,8);
         const char *orders[]={"Sequential","Shuffle",nullptr};
@@ -283,17 +283,19 @@ struct Settings {
         edit=action("Edit rotation");
         all=action("Include all");
         gtk_widget_set_hexpand(all,TRUE);
-        gtk_widget_set_margin_bottom(rotation,6);
+        gtk_widget_set_margin_bottom(rotation,4);
         append(root,rotation);
         auto grid=gtk_grid_new();
         gtk_grid_set_column_homogeneous(GTK_GRID(grid),TRUE);
         gtk_grid_set_column_spacing(GTK_GRID(grid),8);
-        gtk_grid_set_row_spacing(GTK_GRID(grid),6);
-        gtk_widget_set_size_request(grid,-1,164);
+        gtk_grid_set_row_spacing(GTK_GRID(grid),4);
+        gtk_widget_set_size_request(grid,-1,150);
         gtk_grid_set_row_homogeneous(GTK_GRID(grid),TRUE);
         append(root,grid);
         hint=label("","dim-label");
         gtk_label_set_xalign(GTK_LABEL(hint),.5);
+        gtk_label_set_wrap(GTK_LABEL(hint),TRUE);
+        gtk_label_set_max_width_chars(GTK_LABEL(hint),52);
         gtk_grid_attach(GTK_GRID(grid),hint,0,(sf::count+2)/3,3,1);
         for(int i=0;i<=sf::count;i++){
             auto name=sf::styleName(sf::styleAt(i)).data();
@@ -306,7 +308,7 @@ struct Settings {
             if(i){
                 using namespace sf::gallery;
                 auto picture=gtk_drawing_area_new();
-                gtk_widget_set_size_request(picture,106,48);
+                gtk_widget_set_size_request(picture,106,42);
                 auto pixels=gdk_pixbuf_new_from_data(rgb[i-1],GDK_COLORSPACE_RGB,FALSE,8,
                     width,height,width*3,nullptr,nullptr);
                 gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(picture),
@@ -389,19 +391,19 @@ GtkWindow *showSettings(GtkWindow *parent,sf::Art initial,void (*play)(sf::Prefe
     g_object_set_data_full(G_OBJECT(window),"settings",s,[](gpointer data){delete static_cast<Settings*>(data);});
     auto root=box(GTK_ORIENTATION_VERTICAL,0);
     gtk_window_set_child(window,root);
-    margins(root,20,10);
+    margins(root,16,8);
     // The same relative path works for native packages and mounted AppImages.
     auto file=std::filesystem::read_symlink("/proc/self/exe").parent_path().parent_path()
         / "share/icons/hicolor/256x256/apps/glimlow.png";
     auto icon=std::filesystem::exists(file)?gtk_image_new_from_file(file.c_str()):gtk_image_new_from_icon_name("glimlow");
-    gtk_image_set_pixel_size(GTK_IMAGE(icon),50);
+    gtk_image_set_pixel_size(GTK_IMAGE(icon),44);
     auto update=gtk_button_new_with_label("Check for Updates…");
     g_signal_connect(update,"clicked",G_CALLBACK(checkUpdates),window);
     auto version=label("Version " GLIMLOW_VERSION,"dim-label");
     append(root,row(icon,"Glimlow",version,update,true));
     s->gallery(root,initial);
     auto heading=label("Screen Saver","heading");
-    gtk_widget_set_margin_top(heading,7);gtk_widget_set_margin_bottom(heading,6);
+    gtk_widget_set_margin_top(heading,4);gtk_widget_set_margin_bottom(heading,3);
     append(root,heading);
     auto group=gtk_frame_new(nullptr);
     gtk_widget_add_css_class(group,"view");

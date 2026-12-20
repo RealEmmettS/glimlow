@@ -43,6 +43,7 @@ static void capture(GtkWindow *window,const char *file){
     auto paintable=gtk_widget_paintable_new(root);
     auto snapshot=gtk_snapshot_new();
     int w=gtk_widget_get_width(root),h=gtk_widget_get_height(root);
+    g_printerr("%s settings preview %d x %d\n",file,w,h);
     assert(w>350 && w<=560 && h>=240 && h<680);
     gdk_paintable_snapshot(paintable,GDK_SNAPSHOT(snapshot),w,h);
     auto node=gtk_snapshot_free_to_node(snapshot);

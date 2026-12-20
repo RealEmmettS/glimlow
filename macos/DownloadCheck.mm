@@ -38,6 +38,7 @@ static GLFixture *fixture;
     [super URLSession:session dataTask:task didReceiveData:data];
     if(self.observed) return;
     self.observed=YES;
+    assert(self.sheet.window.alphaValue==0 && self.sheet.window.ignoresMouseEvents);
     assert(!self.bar.indeterminate);
     NSString *mode=task.originalRequest.URL.lastPathComponent;
     if([mode isEqual:@"unknown"]) {
@@ -69,6 +70,7 @@ static GLFixture *fixture;
 @end
 int main() { @autoreleasepool {
     [NSApplication sharedApplication];
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
     NSURLSessionConfiguration *config=NSURLSessionConfiguration.ephemeralSessionConfiguration;
     config.protocolClasses=@[GLFixture.class];
     for(NSString *mode in @[@"known",@"unknown",@"short",@"cancel",@"missing",@"oversize"]) @autoreleasepool {
@@ -78,6 +80,13 @@ int main() { @autoreleasepool {
         auto url=[NSURL URLWithString:[@"https://fixture.invalid/" stringByAppendingString:mode]];
         NSUInteger limit=[mode isEqual:@"oversize"]?500:sf::update::limit;
         GLTestDownload *test=[[GLTestDownload alloc] initWithLimit:limit checking:NO];
+        // AppKit can order a sheet onscreen even when the parent was never shown.
+        // Keep the real controls and sheet lifecycle without flashing each case.
+        for(NSWindow *window in @[parent,test.sheet.window]) {
+            window.alphaValue=0;
+            window.ignoresMouseEvents=YES;
+            window.animationBehavior=NSWindowAnimationBehaviorNone;
+        }
         __block BOOL finished=NO;
         [test start:[NSURLRequest requestWithURL:url] configuration:config parent:parent completion:^(NSData *data,NSInteger code){
             assert(![mode isEqual:@"cancel"] && !finished);

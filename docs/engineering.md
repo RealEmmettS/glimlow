@@ -169,7 +169,7 @@ Documentation runs policy checks. Web-only changes run the browser suite. An iso
 
 ### Download progress
 
-Use the final response length after GitHub redirects. The shared formatter reports received and expected bytes in decimal units. When no total is available, show only the downloaded amount. Test a slow transfer, an unknown length, a partial response and Cancel. Verify that a cancelled download cannot reach the installer or replace an AppImage. The Mac `update-progress` test serves in-memory responses to the production URL session delegate. The GTK and Windows settings tests drive the live controls and export download previews alongside their other screenshots. To inspect the Mac sheet locally run `(cd build-mac && GLIMLOW_CAPTURE_SETTINGS=1 ./DownloadCheck)`.
+Use the final response length after GitHub redirects. The shared formatter reports received and expected bytes in decimal units. When no total is available, show only the downloaded amount. Test a slow transfer, an unknown length, a partial response and Cancel. Verify that a cancelled download cannot reach the installer or replace an AppImage. The Mac `update-progress` test serves in-memory responses to the production URL session delegate. Keep its parent and sheet invisible and ignore mouse events so local test runs leave the desktop alone. The GTK and Windows settings tests drive the live controls and export download previews alongside their other screenshots. To inspect the Mac sheet locally run `(cd build-mac && GLIMLOW_CAPTURE_SETTINGS=1 ./DownloadCheck)`.
 
 ### App and site icons
 

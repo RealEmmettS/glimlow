@@ -239,7 +239,7 @@ struct Settings {
         gtk_widget_set_hexpand(audioStatus,TRUE);
         append(sound,label("System audio","heading"));append(sound,audioStatus);append(sound,audio);
         append(root,sound);
-        append(root,label("Local only. Includes calls and alerts. No microphone.","dim-label"));
+        append(root,label("Local this session. Includes calls and alerts. No microphone.","dim-label"));
         gtk_widget_set_name(color,"palette");
         gtk_widget_set_name(order,"order");
         gtk_widget_set_name(audio,"audio");

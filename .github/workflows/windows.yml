@@ -32,6 +32,7 @@ jobs:
           name: settings-windows
           path: |
             build/windows-activate.bmp
+            build/windows-download.bmp
             build/windows-selected.bmp
           if-no-files-found: error
           retention-days: 7

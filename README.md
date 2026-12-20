@@ -81,7 +81,7 @@ Fullscreen targets 30 fps and adapts shading resolution to GPU time. After 20 id
 
 ## Updates and removal
 
-Press **C** and choose **Check for Updates**. Glimlow compares your installed version with the version available for your platform. It asks before downloading and verifies the SHA-256 checksum. Update checks require a published release with an update catalog, starting with Glimlow 2.0. Finish installation in the system installer. Linux AppImage updates replace the existing image after verification and take effect when you restart.
+Press **C** and choose **Check for Updates**. Glimlow compares your installed version with the version available for your platform. After you approve a download, the progress bar shows the percentage and the amount received. If the server omits the file size, Glimlow shows the amount downloaded until the transfer finishes. Choose **Cancel** to stop the download. Glimlow verifies the SHA-256 checksum before installation. Update checks require a published release with an update catalog, starting with Glimlow 2.0. Finish installation in the system installer. Linux AppImage updates replace the existing image after verification and take effect when you restart.
 
 Restore your previous screen saver or remove automatic startup before uninstalling. On Windows use Installed Apps. On macOS remove Glimlow.app from Applications and Glimlow.saver from /Library/Screen Savers. On Linux remove the package with your software manager or delete the AppImage.
 

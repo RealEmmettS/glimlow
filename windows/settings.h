@@ -156,7 +156,10 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
         return TRUE;
     }
     if(!view) return FALSE;
-    if(msg==WM_NCDESTROY) {SetWindowLongPtrW(dlg,DWLP_USER,0);delete view;return FALSE;}
+    if(msg==WM_NCDESTROY) {
+        if(view->updateJob) view->updateJob->transfer.cancelled=true;
+        SetWindowLongPtrW(dlg,DWLP_USER,0);delete view;return FALSE;
+    }
     if(msg==WM_TIMER && w==181) {
         if(!SendDlgItemMessageW(dlg,181,CB_GETDROPPEDSTATE,0,0)) displayAudio(dlg,*view);
         return TRUE;
@@ -173,7 +176,13 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
     if(msg==WM_DPICHANGED) PostMessageW(dlg,WM_APP+56,0,0);
     if(msg==WM_APP+56) view->fonts(dlg);
     if((msg==WM_ACTIVATE && LOWORD(w)!=WA_INACTIVE) || msg==WM_SETTINGCHANGE) refresh(dlg,*view);
-    if(msg==winupdate::done){winupdate::finish(dlg,param);return TRUE;}
+    if(msg==WM_TIMER && w==winupdate::timer) {winupdate::poll(dlg,view->updateJob);return TRUE;}
+    if(msg==WM_COMMAND && view->updateJob && view->updateJob->downloading &&
+       (LOWORD(w)==188 || LOWORD(w)==IDCANCEL)) {
+        view->updateJob->transfer.cancelled=true;
+        winupdate::poll(dlg,view->updateJob);
+        return TRUE;
+    }
     // A pending update must never prevent turning off system audio.
     if(!IsWindowEnabled(GetDlgItem(dlg,104)) && (msg==WM_CLOSE || (msg==WM_COMMAND && LOWORD(w)!=181)))return TRUE;
     if(msg==WM_CLOSE || (msg==WM_COMMAND && (LOWORD(w)==IDCANCEL || LOWORD(w)==IDOK))) {
@@ -237,7 +246,7 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
         changePreference(dlg,*view,Setting::Color,int(SendDlgItemMessageW(dlg,170,CB_GETCURSEL,0,0)));
         return TRUE;
     }
-    if(id==104){winupdate::start(dlg);return TRUE;}
+    if(id==104){winupdate::start(dlg,view->updateJob);return TRUE;}
     if(id==102 || (id==103 && !view->restore)) {
         if(reinterpret_cast<INT_PTR>(ShellExecuteW(dlg,L"open",L"control.exe",L"desk.cpl,,@screensaver",nullptr,SW_SHOW))<=32)
             MessageBoxW(dlg,L"Open Screen Saver Settings in Windows and adjust the Wait time.",L"Glimlow",MB_OK);
@@ -298,7 +307,7 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
     return TRUE;
 }
 inline void initSettings() {
-    INITCOMMONCONTROLSEX controls{sizeof(controls),ICC_BAR_CLASSES};
+    INITCOMMONCONTROLSEX controls{sizeof(controls),ICC_BAR_CLASSES|ICC_PROGRESS_CLASS};
     InitCommonControlsEx(&controls);
 }
 inline void preferences(HWND owner) {

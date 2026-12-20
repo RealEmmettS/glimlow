@@ -25,6 +25,34 @@ int main(int argc,char **argv) {
     assert(q.scale<1);
     for(int n=0;n<550;n++) q.sample(2);
     assert(q.scale==1);
+    update::Transfer transfer;
+    assert(!transfer.progress().known() && transfer.progress().fraction()==0);
+    transfer.received=1250000;
+    assert(transfer.progress().label()=="1.25 MB downloaded");
+    transfer.total=5000000;
+    assert(transfer.progress().label()=="25%   1.25 MB of 5.00 MB");
+    assert(transfer.progress().fraction()==.25);
+    transfer.received=4999999;
+    assert(transfer.progress().label().starts_with("99%"));
+    auto rejected=[&]{
+        try { transfer.verifyDownload(); } catch(const std::runtime_error&){return true;}
+        return false;
+    };
+    assert(rejected());
+    transfer.received=5000001;
+    assert(!transfer.progress().known() && rejected());
+    transfer.received=5000000;
+    assert(transfer.progress().label().starts_with("100%"));
+    transfer.cancelled=true;
+    assert(rejected());
+    transfer.cancelled=false;
+    transfer.verifyDownload();
+    assert(transfer.progress().verifying && transfer.progress().fraction()==1);
+    update::Transfer chunked;
+    chunked.received=8192;
+    assert(chunked.progress().label()=="8.19 KB downloaded");
+    chunked.verifyDownload();
+    assert(chunked.progress().verifying);
     std::string sha(64,'a');
     auto list="2.0.10 mac.pkg 2.0.10 "+sha+"\n2.0.10 win.msi 2.0.2 "+sha+"\n";
     assert(update::check(list,"mac.pkg","2.0.9").newer);

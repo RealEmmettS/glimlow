@@ -1,4 +1,5 @@
 #include "activation.h"
+#include "update_progress.h"
 #include "preferred_style.h"
 #include "system_audio.h"
 #include <filesystem>
@@ -84,6 +85,25 @@ int main(){
     assert(!saved && !writes && !find(body,"Disable Autostart") && find(body,"10 minutes"));
     assert(bounds("Check for Updates…")<bounds("Activate Glimlow"));
     assert(bounds("Activate Glimlow")<bounds("Configure Timer…"));
+    UpdateProgress progress;
+    progress.show(window);
+    progress.transfer.received=1250000;
+    settle();
+    auto bar=GTK_PROGRESS_BAR(progress.bar);
+    assert(!g_strcmp0(gtk_progress_bar_get_text(bar),"1.25 MB downloaded"));
+    progress.transfer.total=5000000;
+    settle();
+    assert(gtk_progress_bar_get_fraction(bar)==.25);
+    progress.transfer.received=3250000;
+    settle();
+    assert(gtk_progress_bar_get_fraction(bar)==.65);
+    assert(!g_strcmp0(gtk_progress_bar_get_text(bar),"65%   3.25 MB of 5.00 MB"));
+    capture(window,"linux-download.png");
+    click("Cancel");
+    assert(progress.transfer.cancelled);
+    progress.close();
+    settle();
+    assert(!control(body,GTK_TYPE_PROGRESS_BAR));
     auto order=GTK_DROP_DOWN(control(body,GTK_TYPE_DROP_DOWN,"order"));
     auto audio=GTK_DROP_DOWN(control(body,GTK_TYPE_DROP_DOWN,"audio"));
     assert(!changes && !feed && !std::filesystem::exists(glimlow::styleFolder()+"/playback"));

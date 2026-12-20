@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <atomic>
 #include <charconv>
 #include <sstream>
 #include <string>
@@ -54,4 +55,38 @@ inline std::string hex(const unsigned char* bytes){
     return result;
 }
 constexpr size_t limit=128u*1024*1024;
+
+inline std::string byteCount(size_t n) {
+    if(n<1000) return std::to_string(n)+" B";
+    size_t unit=n<1000000?1000:1000000;
+    auto hundredths=(n*100+unit/2)/unit;
+    return std::to_string(hundredths/100)+"."+(hundredths%100<10?"0":"")+
+        std::to_string(hundredths%100)+(unit==1000?" KB":" MB");
+}
+struct Progress {
+    size_t received=0,total=0;
+    bool verifying=false;
+    bool known() const {return total && total<=limit && received<=total;}
+    double fraction() const {return verifying?1.0:known()?double(received)/total:0.0;}
+    std::string label() const {
+        if(verifying) return "Verifying installer...";
+        if(!known()) return received?byteCount(received)+" downloaded":"Connecting...";
+        // Truncate so a partial download can never show 100%.
+        return std::to_string(received*100/total)+"%   "+byteCount(received)+" of "+byteCount(total);
+    }
+};
+
+// The worker owns the byte buffer. UI timers sample just the counters so a
+// fast transfer never builds up a queue of stale progress messages.
+struct Transfer {
+    std::atomic<size_t> received{0},total{0};
+    std::atomic<bool> verifying{false},cancelled{false};
+    Progress progress() const {return {received.load(),total.load(),verifying.load()};}
+    void verifyDownload() {
+        auto p=progress();
+        if(cancelled || !p.received || p.received>limit || (p.total && p.total!=p.received))
+            throw std::runtime_error("Incomplete download");
+        verifying=true;
+    }
+};
 } // namespace sf::update

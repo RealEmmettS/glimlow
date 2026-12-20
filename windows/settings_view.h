@@ -5,6 +5,7 @@
 #include <functional>
 #include "preference.h"
 #include "gallery.h"
+#include "update.h"
 
 // Use the system button theme in both the app and the screen saver dialog.
 #pragma comment(linker,"/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
@@ -58,6 +59,7 @@ inline void poster(HWND dlg,const DRAWITEMSTRUCT &item,int page) {
 
 struct View {
     Playback *playback=nullptr;
+    winupdate::Job updateJob;
     HFONT title=nullptr,heading=nullptr;
     bool restore=false,editing=false;
     int page=0;

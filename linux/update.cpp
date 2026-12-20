@@ -1,4 +1,4 @@
-#include "update.h"
+#include "update_progress.h"
 #include <gtk/gtk.h>
 #include <curl/curl.h>
 #include <filesystem>
@@ -16,8 +16,9 @@ struct Result {
     Offer offer;
     std::string error;
     fs::path file;
+    UpdateProgress progress;
     ~Result(){
-        if(!file.empty() && getenv("APPIMAGE")){
+        if(!file.empty() && (getenv("APPIMAGE") || progress.transfer.cancelled)){
             std::error_code ignore;
             fs::remove(file,ignore);
             fs::remove(file.parent_path(),ignore);
@@ -25,8 +26,8 @@ struct Result {
         g_object_unref(owner);g_object_unref(button);
     }
 };
-std::string fetch(const std::string& url,size_t limit){
-    struct Sink {std::string data;size_t limit;} sink{{},limit};
+std::string fetch(const std::string& url,size_t limit,sf::update::Transfer *transfer=nullptr){
+    struct Sink {std::string data;size_t limit;sf::update::Transfer *transfer;} sink{{},limit,transfer};
     std::unique_ptr<CURL,decltype(&curl_easy_cleanup)> req(curl_easy_init(),curl_easy_cleanup);
     if(!req)throw std::runtime_error("Cannot start download");
     curl_easy_setopt(req.get(),CURLOPT_URL,url.c_str());
@@ -34,11 +35,27 @@ std::string fetch(const std::string& url,size_t limit){
     curl_easy_setopt(req.get(),CURLOPT_FOLLOWLOCATION,1L);
     curl_easy_setopt(req.get(),CURLOPT_REDIR_PROTOCOLS_STR,"https");
     curl_easy_setopt(req.get(),CURLOPT_TIMEOUT,90L);
+    if(transfer) {
+        curl_easy_setopt(req.get(),CURLOPT_NOPROGRESS,0L);
+        curl_easy_setopt(req.get(),CURLOPT_XFERINFODATA,&sink);
+        curl_easy_setopt(req.get(),CURLOPT_XFERINFOFUNCTION,+[](void *user,curl_off_t total,curl_off_t now,curl_off_t,curl_off_t)->int{
+            auto &s=*static_cast<Sink*>(user);
+            if(s.transfer->cancelled) return 1;
+            // Only accept a length for the response actually being written.
+            if(now>0 && now==curl_off_t(s.data.size()) && total>0) {
+                if(total>curl_off_t(s.limit)) return 1;
+                s.transfer->total=size_t(total);
+            }
+            return 0;
+        });
+    }
     curl_easy_setopt(req.get(),CURLOPT_WRITEDATA,&sink);
     curl_easy_setopt(req.get(),CURLOPT_WRITEFUNCTION,+[](char *ptr,size_t size,size_t n,void *arg)->size_t{
         auto &dest=*(Sink*)arg;
-        if(size*n>dest.limit-dest.data.size())return 0;
-        dest.data.append(ptr,size*n);return size*n;
+        if((dest.transfer && dest.transfer->cancelled) || size*n>dest.limit-dest.data.size())return 0;
+        dest.data.append(ptr,size*n);
+        if(dest.transfer) dest.transfer->received=dest.data.size();
+        return size*n;
     });
     auto result=curl_easy_perform(req.get());
     long status=0;
@@ -54,8 +71,10 @@ void message(GtkWindow *owner,const char *text){
 void download(Result *r);
 gboolean finish(gpointer data){
     std::unique_ptr<Result> r((Result*)data);
+    r->progress.close();
     gtk_widget_set_sensitive(r->button,TRUE);gtk_button_set_label(GTK_BUTTON(r->button),"Check for Updates…");
-    if(!gtk_widget_get_visible(GTK_WIDGET(r->owner)))return G_SOURCE_REMOVE;
+    if(!gtk_widget_get_visible(GTK_WIDGET(r->owner))) r->progress.transfer.cancelled=true;
+    if(r->progress.transfer.cancelled) return G_SOURCE_REMOVE;
     if(!r->error.empty()) message(r->owner,r->error.c_str());
     else if(!r->file.empty()){
         if(const char *path=getenv("APPIMAGE")){
@@ -84,6 +103,7 @@ gboolean finish(gpointer data){
 }
 void download(Result *r){
     gtk_widget_set_sensitive(r->button,FALSE);gtk_button_set_label(GTK_BUTTON(r->button),r->offer.url.empty()?"Checking…":"Downloading…");
+    if(!r->offer.url.empty()) r->progress.show(r->owner);
     std::thread([r]{
         try {
             if(r->offer.url.empty()){
@@ -96,7 +116,8 @@ void download(Result *r){
                 auto ext=getenv("APPIMAGE")?".AppImage":fs::exists("/etc/debian_version")?".deb":".rpm";
                 r->offer=sf::update::check(fetch(sf::update::manifest,65536),"Glimlow-linux-"+cpu+ext,GLIMLOW_VERSION);
             }else{
-                auto bytes=fetch(r->offer.url,sf::update::limit);
+                auto bytes=fetch(r->offer.url,sf::update::limit,&r->progress.transfer);
+                r->progress.transfer.verifyDownload();
                 gchar *digest=g_compute_checksum_for_data(G_CHECKSUM_SHA256,(guchar*)bytes.data(),bytes.size());
                 bool ok=digest && r->offer.sha==digest;g_free(digest);
                 if(!ok)throw std::runtime_error("Checksum mismatch");

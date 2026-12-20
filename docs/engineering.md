@@ -167,4 +167,12 @@ The browser suite simulates all download targets and mobile browsers, exercises 
 
 Documentation runs policy checks. Web-only changes run the browser suite. An isolated platform change runs that platform. Shared artwork, unknown inputs, changed CI policy, scheduled runs and manual runs select the full matrix. GitHub Actions checks installation, legacy Windows upgrades, repair, removal, native Mac saver loading, Debian and Fedora packages, AppImage extraction, X11 and Wayland. The weekly run also exercises 18,000 accelerated Metal frames. The aggregate Glimlow CI check verifies expected skips and fails if a required job failed or was skipped. Publication and deployment are described in [the release guide](releasing.md).
 
+### Download progress
+
+Use the final response length after GitHub redirects. The shared formatter reports received and expected bytes in decimal units. When no total is available, show only the downloaded amount. Test a slow transfer, an unknown length, a partial response and Cancel. Verify that a cancelled download cannot reach the installer or replace an AppImage. The Mac `update-progress` test serves in-memory responses to the production URL session delegate. The GTK and Windows settings tests drive the live controls and export download previews alongside their other screenshots. To inspect the Mac sheet locally run `(cd build-mac && GLIMLOW_CAPTURE_SETTINGS=1 ./DownloadCheck)`.
+
+### App and site icons
+
+Keep a square, full-bleed 1024-pixel PNG at `docs/icon-source.png`. Run `swift tools/icons.swift` on macOS to export the inset Mac artwork for the ICNS, the Linux PNG, the Windows ICO with ten native sizes and the web icons. Check in the exports with the source. Change the icon URLs in `public/index.html` with each redesign to refresh browser caches.
+
 [Return to Glimlow](../README.md)

@@ -45,6 +45,7 @@ jobs:
           name: settings-${{ github.job }}
           path: |
             linux-activate.png
+            linux-download.png
             linux-active.png
             linux-timer.png
           if-no-files-found: error
@@ -92,6 +93,7 @@ jobs:
           name: settings-${{ github.job }}
           path: |
             linux-activate.png
+            linux-download.png
             linux-active.png
             linux-timer.png
           if-no-files-found: error

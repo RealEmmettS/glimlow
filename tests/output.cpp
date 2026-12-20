@@ -3,11 +3,25 @@
 #include <cstdlib>
 #include <thread>
 #include <cstdio>
-int main() {
+int main(int argc,char **argv) {
     using namespace sf;
     using namespace std::chrono_literals;
     const char *server=std::getenv("PULSE_SERVER");
     if(!server || !std::string_view(server).starts_with("unix:/tmp/glimlow-test.")) return 2;
+    if(argc==2 && std::string_view(argv[1])=="--stalled") {
+        systemAudio.select(AudioMode::Ambient);
+        std::this_thread::sleep_for(100ms);
+        if(!systemAudio.starting()) return 7;
+        auto start=std::chrono::steady_clock::now();
+        systemAudio.stop();
+        if(std::chrono::steady_clock::now()-start>1s) return 8;
+        systemAudio.select(AudioMode::Visualizer);
+        for(int i=0;i<350 && systemAudio.starting();i++) std::this_thread::sleep_for(20ms);
+        if(!systemAudio.failed()) return 9;
+        systemAudio.stop();
+        puts("PASS: stalled server cancellation and startup timeout");
+        return 0;
+    }
     systemAudio.select(AudioMode::Ambient);
     systemAudio.stop();
     systemAudio.select(AudioMode::Visualizer);

@@ -171,6 +171,17 @@ int main(){
     click("Save Timer");assert(writes==2 && saved==1 && find(body,"1 minute"));
     click("Disable Autostart");assert(writes==3 && !saved && find(body,"Activate Glimlow"));
     gtk_window_destroy(window);gtk_window_destroy(owner);
+    // The monitor outlives its windows. The next session starts at the
+    // first included style and reloads preferences changed between sessions.
+    assert(glimlow::saveFavorite({}));
+    double elapsed=0;
+    auto first=glimlow::startSession(elapsed);
+    elapsed=600;
+    assert(first.weights(elapsed,0)[1]==1);
+    assert(glimlow::saveFavorite({sf::Art::Evolve,5,75,false,12u}));
+    auto second=glimlow::startSession(elapsed);
+    assert(elapsed==0 && second.weights(elapsed,0)[2]==1);
+    assert(second.appearance.level(elapsed)==.5 && second.appearance.palette(elapsed).y==1);
     std::filesystem::remove_all(test);g_free(test);
     g_print("PASS: Settings, timer, activation, updates and autostart removal\n");
 }

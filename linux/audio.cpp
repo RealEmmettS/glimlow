@@ -1,5 +1,6 @@
 #include "system_audio.h"
 #include <pulse/pulseaudio.h>
+#include <pulse/rtclock.h>
 #include <cstdlib>
 #include <stop_token>
 #include <thread>
@@ -98,8 +99,16 @@ struct Monitor {
         context=pa_context_new(pa_mainloop_get_api(loop),"Glimlow");
         if(!context) return;
         pa_context_set_state_callback(context,connected,this);
+        const auto deadline=pa_rtclock_now()+5*PA_USEC_PER_SEC;
         if(pa_context_connect(context,server,PA_CONTEXT_NOAUTOSPAWN,nullptr)<0) return;
-        while(!failed && pa_mainloop_prepare(loop,-1)>=0) {
+        while(!failed) {
+            int timeout=-1;
+            if(feed.state==sf::AudioState::Starting) {
+                auto now=pa_rtclock_now();
+                if(now>=deadline) break;
+                timeout=int(deadline-now); // libpulse uses microseconds
+            }
+            if(pa_mainloop_prepare(loop,timeout)<0) break;
             // prepare clears earlier wakeups. Recheck cancellation before
             // blocking so Off cannot be lost between two iterations.
             if(stop.stop_requested() || pa_mainloop_poll(loop)<0 || stop.stop_requested()) break;

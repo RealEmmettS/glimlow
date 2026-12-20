@@ -1,6 +1,5 @@
 #include "renderer.h"
-#include "options.h"
-#include "journey.h"
+#include "../windows/playback.h"
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -142,13 +141,11 @@ int main(int argc,char** argv) try {
         const Size s{unsigned(std::stoi(argv[3])),unsigned(std::stoi(argv[4]))};
         Surface surf(r,s);
         int index=std::stoi(argv[5])-1;require(index>=-1&&index<count);
+        Journey journey(Preferences{index<0?Art::Evolve:Art(index)});
         for(int n=0;n<std::stoi(argv[7]);n++) {
             double t=std::stod(argv[6])+n*std::stod(argv[8]);
             int screen=std::stoi(argv[9]);
-            auto data=frame(t,screen,float(s.w)/s.h,argc>10?std::stof(argv[10]):1.f);
-            auto weights=automatic(t,screen);
-            if(index>=0) { weights={};weights[index]=1; }
-            auto style=setWeights(data,weights);
+            auto [data,style]=playbackFrame(journey,Mode::Saver,t,screen,float(s.w)/s.h,argc>10?std::stof(argv[10]):1.f);
             r.draw(surf.target.Get(),s,data,style);
             surf.copy(r,out);
         }

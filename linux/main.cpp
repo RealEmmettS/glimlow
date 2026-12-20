@@ -162,7 +162,7 @@ void layout(){
     // A running idle monitor must pick up a new preference on its next idle event.
     if(panels.empty()) {
         create();
-        panels.front()->journey=sf::Journey(glimlow::favorite());
+        panels.front()->journey=glimlow::startSession(elapsed);
     }
     auto monitors=gdk_display_get_monitors(gdk_display_get_default());
     if(full) {

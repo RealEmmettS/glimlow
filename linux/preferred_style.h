@@ -1,5 +1,6 @@
 #pragma once
 #include "style_file.h"
+#include "journey.h"
 #include <glib.h>
 #include <string>
 
@@ -9,6 +10,10 @@ inline std::string styleFolder() {
 }
 inline sf::Preferences favorite() {
     return sf::readStyle((styleFolder()+"/playback").c_str());
+}
+inline sf::Journey startSession(double &elapsed) {
+    elapsed=0;
+    return sf::Journey(favorite());
 }
 inline bool saveFavorite(sf::Preferences choice) {
     auto key=choice.encode();

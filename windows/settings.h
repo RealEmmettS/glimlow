@@ -174,7 +174,8 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
     if(msg==WM_APP+56) view->fonts(dlg);
     if((msg==WM_ACTIVATE && LOWORD(w)!=WA_INACTIVE) || msg==WM_SETTINGCHANGE) refresh(dlg,*view);
     if(msg==winupdate::done){winupdate::finish(dlg,param);return TRUE;}
-    if(!IsWindowEnabled(GetDlgItem(dlg,104)) && (msg==WM_CLOSE || msg==WM_COMMAND))return TRUE;
+    // A pending update must never prevent turning off system audio.
+    if(!IsWindowEnabled(GetDlgItem(dlg,104)) && (msg==WM_CLOSE || (msg==WM_COMMAND && LOWORD(w)!=181)))return TRUE;
     if(msg==WM_CLOSE || (msg==WM_COMMAND && (LOWORD(w)==IDCANCEL || LOWORD(w)==IDOK))) {
         if(view->playback) {
             auto parent=GetParent(dlg);

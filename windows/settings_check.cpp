@@ -1,12 +1,31 @@
 #include <windows.h>
 #include <shellapi.h>
 #include "settings.h"
+#include "playback.h"
 #include <cassert>
 
 static std::shared_ptr<sf::AudioFeed> feed;
 std::unique_ptr<sf::AudioStream> sf::captureOutput(std::shared_ptr<sf::AudioFeed> source){
     feed=source;
     return std::make_unique<sf::AudioStream>();
+}
+
+// Deliver both notifications in the nested dialog loop. No render tick
+// or outer message pump runs between the two.
+static INT_PTR CALLBACK modalLock(HWND dlg,UINT msg,WPARAM w,LPARAM l) {
+    if(msg==WM_INITDIALOG) {
+        SetWindowLongPtrW(dlg,DWLP_USER,l);
+        PostMessageW(dlg,WM_WTSSESSION_CHANGE,WTS_SESSION_LOCK,0);
+        PostMessageW(dlg,WM_WTSSESSION_CHANGE,WTS_SESSION_UNLOCK,0);
+        return TRUE;
+    }
+    if(msg!=WM_WTSSESSION_CHANGE) return FALSE;
+    auto state=reinterpret_cast<sf::PlaybackPower*>(GetWindowLongPtrW(dlg,DWLP_USER));
+    state->notify(msg,w,l);
+    assert(sf::systemAudio.selected()==sf::AudioMode::Off);
+    assert(state->active()==(w==WTS_SESSION_UNLOCK));
+    if(w==WTS_SESSION_UNLOCK) EndDialog(dlg,1);
+    return TRUE;
 }
 
 static RECT bounds(HWND window,int id) {
@@ -168,8 +187,12 @@ int main() {
     assert(standalone && !IsWindowEnabled(GetDlgItem(standalone,181)));
     assert(SendDlgItemMessageW(standalone,181,CB_GETCURSEL,0,0)==0);
     DestroyWindow(standalone);
+    EnableWindow(GetDlgItem(dlg,104),FALSE);
+    SendMessageW(dlg,WM_CLOSE,0,0);
+    assert(IsWindow(dlg) && sf::systemAudio.selected()==sf::AudioMode::Visualizer);
     select(181,0);
     assert(sf::systemAudio.selected()==sf::AudioMode::Off && sf::favorite()==before);
+    EnableWindow(GetDlgItem(dlg,104),TRUE);
     click(179);
     SendDlgItemMessageW(dlg,150,BM_CLICK,0,0);
     assert(sf::favorite().style==sf::Art::Evolve);
@@ -185,6 +208,17 @@ int main() {
     auto prefs=sf::favorite();
     assert(prefs.shuffle && prefs.enabled==before.enabled);
     assert(prefs.style==sf::Art::Prism && prefs.color==5 && prefs.chaos==75 && applied>=10);
+    for(auto mode:{sf::Mode::App,sf::Mode::Preview,sf::Mode::Saver}) {
+        sf::Journey journey(sf::favorite());
+        for(double elapsed:{0.,40.}) {
+            auto [data,style]=sf::playbackFrame(journey,mode,elapsed,0,16.f/9,1);
+            assert(style==sf::Art::Prism && data.mix.y==1);
+            assert(data.theme.x==sf::palettes[5].hue/360.f && data.theme.y==1);
+            assert(data.motion.x==.5f && data.sound.x==0);
+            auto expected=sf::frame(elapsed*1.09,0,16.f/9);
+            assert(std::abs(data.camera.x-expected.camera.x)<1e-6f);
+        }
+    }
     capture(dlg,"windows-activate.bmp");
     view->display(dlg,L"Glimlow",true,L"5 minutes",L"Ribbons",true);
     RECT restore=bounds(dlg,103);
@@ -193,6 +227,18 @@ int main() {
     capture(dlg,"windows-selected.bmp");
     view->display(dlg,std::wstring(180,L'X'),false,L"1 minute",L"Off",true);
     assert(bounds(dlg,101).left==activate.left);
+    sf::PlaybackPower state;
+    sf::systemAudio.select(sf::AudioMode::Ambient);
+    feed->state=sf::AudioState::Listening;
+    assert(DialogBoxParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(201),dlg,modalLock,(LPARAM)&state)==1);
+    assert(state.active() && sf::systemAudio.selected()==sf::AudioMode::Off);
+    sf::systemAudio.select(sf::AudioMode::Ambient);
+    state.notify(WM_SIZE,SIZE_MINIMIZED,0);
+    assert(!state.active() && sf::systemAudio.selected()==sf::AudioMode::Off);
+    state.notify(WM_SIZE,SIZE_RESTORED,0);
+    sf::systemAudio.select(sf::AudioMode::Ambient);
+    state.notify(WM_POWERBROADCAST,PBT_APMSUSPEND,0);
+    assert(!state.active() && sf::systemAudio.selected()==sf::AudioMode::Off);
     SendMessageW(dlg,WM_CLOSE,0,0);
     assert(!IsWindow(dlg));
     assert(RegOverridePredefKey(HKEY_CURRENT_USER,nullptr)==ERROR_SUCCESS);

@@ -1,9 +1,7 @@
 #include "display.h"
-#include "options.h"
-#include "system_audio.h"
+#include "../windows/playback.h"
 #include <windowsx.h>
 #include <shellapi.h>
-#include <wtsapi32.h>
 #include <chrono>
 #include "../windows/settings.h"
 #include <memory>
@@ -35,10 +33,6 @@ static RECT windowBounds(HMONITOR m) {
 static void position(HWND w,RECT b) {
     SetWindowPos(w,nullptr,b.left,b.top,b.right-b.left,b.bottom-b.top,SWP_NOZORDER|SWP_NOACTIVATE);
 }
-static bool onAC() {
-    SYSTEM_POWER_STATUS status{};
-    return GetSystemPowerStatus(&status) && status.ACLineStatus==1;
-}
 class App {
     Options options;
     HINSTANCE instance;
@@ -69,17 +63,17 @@ class App {
 
     RECT restored{};
     HPOWERNOTIFY supply=nullptr, panel=nullptr;
-    bool full=false,hover=false,pressed=false,locked=false,screenOff=false,minimized=false;
-    bool ac=onAC(),holding=false,running=true,awake=true,layoutPending=false;
+    PlaybackPower state;
+    bool full=false,hover=false,pressed=false,holding=false,running=true,layoutPending=false;
     POINT lastMouse{};
     Clock::time_point idleStart=Clock::now();
     Quality quality;
     double elapsed=0;
     bool preview() const {return options.mode==Mode::Preview;}
     bool saver() const {return options.mode==Mode::Saver;}
-    bool active() const {return running && !locked && !screenOff && !minimized && awake;}
+    bool active() const {return running && state.active();}
     void power() {
-        bool request=stayAwake(full && !saver(),active(),ac);
+        bool request=stayAwake(full && !saver(),active(),state.ac);
         if (request!=holding) {
             EXECUTION_STATE flags=ES_CONTINUOUS;
             if(request) flags|=ES_SYSTEM_REQUIRED|ES_DISPLAY_REQUIRED;
@@ -178,7 +172,7 @@ class App {
             if(primary) quit();
             return 0;
         case WM_SIZE:
-            if(primary && !preview()) {minimized=w==SIZE_MINIMIZED;power();}
+            if(primary && !preview()) {state.notify(msg,w,l);power();}
             break;
         case WM_DISPLAYCHANGE:
             if (primary) requestLayout();
@@ -187,24 +181,11 @@ class App {
             if(!full && !preview()) position(hwnd,*reinterpret_cast<RECT*>(l));
             return 0;
         case WM_POWERBROADCAST:
-            if(w==PBT_APMSUSPEND) awake=false;
-            if(w==PBT_APMRESUMEAUTOMATIC || w==PBT_APMRESUMESUSPEND) {
-                awake=true;ac=onAC();screenOff=false;requestLayout();
-            }
-            if(w==PBT_APMPOWERSTATUSCHANGE) ac=onAC();
-            if(w==PBT_POWERSETTINGCHANGE && l) {
-                const auto* change=reinterpret_cast<POWERBROADCAST_SETTING*>(l);
-                DWORD value=0;
-                if(change->DataLength==sizeof value) {
-                    memcpy(&value,change->Data,sizeof value);
-                    if(change->PowerSetting==GUID_ACDC_POWER_SOURCE) ac=value==0;
-                    if(change->PowerSetting==GUID_SESSION_DISPLAY_STATUS) screenOff=value==0;
-                }
-            }
+            state.notify(msg,w,l);
+            if(w==PBT_APMRESUMEAUTOMATIC || w==PBT_APMRESUMESUSPEND) requestLayout();
             power();return TRUE;
         case WM_WTSSESSION_CHANGE:
-            if(w==WTS_SESSION_LOCK) locked=true;
-            if(w==WTS_SESSION_UNLOCK) {locked=false;ac=onAC();}
+            state.notify(msg,w,l);
             power();return 0;
         case WM_SYSCOMMAND:
             if(full && (w&0xfff0)==SC_SCREENSAVE && !(w&SCF_ISSECURE)) return 0;
@@ -307,9 +288,7 @@ class App {
         int n=0;
         for(auto& d:displays) {
             RECT b{}; GetClientRect(d.hwnd,&b);
-            Frame data=d.journey.appearance.render(elapsed,n,float(b.right)/std::max(1L,b.bottom),light);
-            data.sound=systemAudio.sample();
-            auto style=d.journey.prepare(data,elapsed,n);
+            auto [data,style]=playbackFrame(d.journey,options.mode,elapsed,n,float(b.right)/std::max(1L,b.bottom),light);
             ++n;
             if(!full && !preview()) {
                 float dpi=dpiScale(d.hwnd);
@@ -370,7 +349,6 @@ void App::run() {
         if(!running) break;
         auto now=Clock::now();
         if(!active()) {
-            systemAudio.stop();
             MsgWaitForMultipleObjectsEx(0,nullptr,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
             last=next=Clock::now();
             continue;

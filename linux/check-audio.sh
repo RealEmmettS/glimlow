@@ -5,6 +5,7 @@ temp=$(mktemp -d /tmp/glimlow-test.XXXXXXXX)
 export HOME="$temp" XDG_RUNTIME_DIR="$temp" PULSE_SERVER="unix:$temp/socket"
 cleanup() {
     if [[ -n "${player:-}" ]]; then kill "$player" 2>/dev/null || true; fi
+    kill -CONT "$server" 2>/dev/null || true
     kill "$server" 2>/dev/null || true
     wait "$server" 2>/dev/null || true
     rm -rf "$temp"
@@ -14,7 +15,7 @@ pulseaudio -n --daemonize=no --exit-idle-time=-1 --use-pid-file=no \
   --load="module-null-sink sink_name=glimlow rate=48000" >"$temp/pulse.log" 2>&1 &
 server=$!
 trap cleanup EXIT
-for i in {1..60}; do
+for _ in {1..60}; do
     if pactl info >/dev/null 2>&1; then break; fi
     sleep .1
 done
@@ -28,3 +29,6 @@ PY
 paplay --raw --format=s16le --channels=1 --rate=48000 --device=glimlow "$temp/tone.raw" &
 player=$!
 timeout 15 build-linux/OutputCheck
+# Keep the private socket open without answering a new connection.
+kill -STOP "$server"
+timeout 10 build-linux/OutputCheck --stalled

@@ -48,6 +48,8 @@ Press **C** to open Settings. Your style, rotation, palette and Chaos settings t
 
 **System audio** starts off each time the app opens. Select **Ambient** for subtle changes or **Visualizer** for stronger movement with the beat. System sound can include calls and notifications. Glimlow processes it locally, never stores it and never uses the microphone. Choose **Off** to stop. The automatic screen saver, preview and website never listen.
 
+On macOS, allow system audio access if prompted. If permission was denied, check **System Settings → Privacy & Security → Screen & System Audio Recording** (called Screen Recording on older versions). Windows uses the current playback device. On Linux, use a PulseAudio output monitor or PipeWire with PulseAudio support. If you change audio devices, switch the response off and back on.
+
 ### Explore the collection
 
 | Styles | What to watch for |

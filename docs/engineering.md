@@ -28,7 +28,7 @@ Run `script/capture.sh build-mac/GlimlowLab Aurora Tide Nebula` to refresh those
 
 ## Audio response
 
-Only an explicit selection in the desktop app starts system audio. The automatic saver and browser never request capture. `AudioMeter` separates low, middle and high frequencies and estimates onsets from rising energy over 10 ms windows. It retains four smoothed levels and discards PCM. The renderer reads these levels without blocking and fades them when callbacks stop. Ambient scales the response to 22 percent. The session ends on Off, quit or a lock notification. Test with synthetic signals first, then opt in on a test desktop and check denial, interrupted start, silence, output changes and teardown. Never use a microphone as a fallback. The Debian CI job runs a private PulseAudio server with a null output. A generated 780 Hz tone must register in the middle band through the real monitor, attenuate in Ambient and return to zero on Off.
+Only an explicit selection in the desktop app starts system audio. The automatic saver and browser never request capture. The Mac app uses a ScreenCaptureKit stream configured with an audio output only. On first use, macOS may request [Screen & System Audio Recording permission](https://support.apple.com/guide/mac-help/mchld6aa7d23/mac). The Windows app reads the render endpoint via [WASAPI loopback](https://learn.microsoft.com/en-us/windows/win32/coreaudio/loopback-recording). Linux uses the output monitor through libpulse. `AudioMeter` separates low, middle and high frequencies and estimates onsets from rising energy over 10 ms windows. It retains four smoothed levels and discards PCM. The renderer reads these levels without blocking and fades them when callbacks stop. Ambient scales the response to 22 percent. The session ends on Off, quit or a lock notification. Test with synthetic signals first, then opt in on a test desktop and check denial, interrupted start, silence, output changes and teardown. Never use a microphone as a fallback. The Debian CI job runs a private PulseAudio server with a null output. A generated 780 Hz tone must register in the middle band through the real monitor, attenuate in Ambient and return to zero on Off.
 
 Run `ctest --test-dir build-mac -R audio-response` and `python3 tests/motion.py`. The last optional lab parameter injects a synthetic response from 0 to 1. This exercises every preset without requesting system permissions.
 
@@ -80,7 +80,7 @@ A prior unlocked run recorded 492 draws across two displays in 8.16 seconds. Tha
 
 ## Linux
 
-Use the native x64 or ARM64 host. The Debian 12 and Fedora 43 jobs in [linux.yml](../.github/workflows/linux.yml) list the complete build and runtime packages. Install CMake, Python 3.10+, a C++20 compiler, pkg-config and development packages for GTK 4, libcurl, libepoxy, libX11, libXss and Wayland including its protocols and scanner. Build RPMs on Fedora to use its libcurl ABI. Use Debian for DEB and AppImage.
+Use the native x64 or ARM64 host. The Debian 12 and Fedora 43 jobs in [linux.yml](../.github/workflows/linux.yml) list the complete build and runtime packages. Install CMake, Python 3.10+, a C++20 compiler, pkg-config and development packages for GTK 4, libcurl, libpulse, libepoxy, libX11, libXss and Wayland including its protocols and scanner. Build RPMs on Fedora to use its libcurl ABI. Use Debian for DEB and AppImage.
 
 ```sh
 cmake -S . -B build-linux -DCMAKE_BUILD_TYPE=Release

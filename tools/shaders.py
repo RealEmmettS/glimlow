@@ -5,7 +5,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 source = (root/'src/art.hlsl').read_text()
 fields = re.findall(r'^    float4 (\w+);', source.split('};')[0], re.M)
-assert len(fields)==10
+assert len(fields)==15
 body = source[source.index('float2 rotate('):source.index('// Native entry points')]
 body = re.sub(r'\[(unroll|loop|branch)\] ', '', body)
 body = body.replace('Pixel i','float2 uv').replace('i.uv','uv').replace('(i,','(uv,')
@@ -13,7 +13,6 @@ body = body.replace('Pixel i','float2 uv').replace('i.uv','uv').replace('(i,','(
 def floats(line):
     if line.strip().startswith('for('):
         return line
-    line=line.replace('n<6','n<6.0').replace('n>3','n>3.0')
     line=re.sub(r'\bn([<>])', r'float(n)\1',line)
     return re.sub(r'(?<![.\w])(\d+)(?![.\w])',r'\1.0',line)
 body='\n'.join(map(floats,body.splitlines())).replace('1e9','1.0e9')
@@ -26,7 +25,7 @@ def glsl(web):
 in vec2 coord;
 out vec4 frag;
 float saturate(float x){ return clamp(x,0.,1.); }
-'''+body.replace('float2','vec2').replace('float3','vec3').replace('float4','vec4')+'''
+'''+body.replace('float2','vec2').replace('float3','vec3').replace('float4','vec4').replace('atan2(', 'atan(')+'''
 void main(){ frag=compose(vec2(coord.x,1.-coord.y),morph.xyz,extra.xyz); }
 '''
 

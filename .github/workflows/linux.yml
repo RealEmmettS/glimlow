@@ -79,8 +79,11 @@ jobs:
           dnf -y -q install ./dist/*.rpm xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers dbus-daemon
           XDG_RUNTIME_DIR=$(mktemp -d)
           export XDG_RUNTIME_DIR DISPLAY=:98 LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=gl
-          Xvfb :98 -screen 0 1024x768x24 -nolisten tcp &
-          for _ in {1..30}; do test -S /tmp/.X11-unix/X98 && break; sleep .2; done
+          Xvfb :98 -screen 0 1280x1024x24 -nolisten tcp &
+          Xvfb :99 -screen 0 1024x768x24 -nolisten tcp &
+          for _ in {1..30}; do test -S /tmp/.X11-unix/X98 && test -S /tmp/.X11-unix/X99 && break; sleep .2; done
+          mkdir -p small-screen
+          (cd small-screen && DISPLAY=:99 dbus-run-session -- ../build-linux/SettingsWindowCheck)
           dbus-run-session -- build-linux/SettingsWindowCheck
           dbus-run-session -- glimlow --smoke-test
           dbus-run-session -- glimlow --check-art

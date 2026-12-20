@@ -61,6 +61,14 @@ int main(){
     assert(glimlow::styleFolder()==std::string(test)+"/glimlow");
     static sf::Art playing=sf::Art::Evolve;
     auto owner=GTK_WINDOW(gtk_window_new());
+    // Production opens Settings from an existing window on the target display.
+    gtk_window_present(owner);
+    settle();
+    GdkRectangle screen{};
+    auto monitor=gdk_display_get_monitor_at_surface(gtk_widget_get_display(GTK_WIDGET(owner)),
+        gtk_native_get_surface(GTK_NATIVE(owner)));
+    assert(monitor);
+    gdk_monitor_get_geometry(monitor,&screen);
     auto apply=+[](sf::Preferences p,sf::Setting setting){
         ++changes; last=setting;
         if(setting==sf::Setting::Style) playing=p.style;
@@ -105,7 +113,14 @@ int main(){
     assert(!g_strcmp0(gtk_label_get_text(GTK_LABEL(progress.status)),"65%   3.25 MB of 5.00 MB"));
     assert(!gtk_widget_get_visible(updateButton));
     assert(gtk_widget_get_height(body)==fullHeight);
-    assert(gtk_adjustment_get_upper(scroll)<=gtk_adjustment_get_page_size(scroll)+1);
+    g_printerr("Screen %d, window %d, settings content %.0f, viewport %.0f\n",screen.height,
+        fullHeight,gtk_adjustment_get_upper(scroll),gtk_adjustment_get_page_size(scroll));
+    if(screen.height>=920) {
+        assert(gtk_adjustment_get_upper(scroll)<=gtk_adjustment_get_page_size(scroll)+1);
+    } else {
+        assert(fullHeight<=screen.height-80);
+        assert(gtk_adjustment_get_upper(scroll)>gtk_adjustment_get_page_size(scroll));
+    }
     assert(bounds("Color Preferences")-bounds("Bloom")>=36);
     assert(bounds("Screen Saver")-bounds("System audio")>=54);
     capture(window,"linux-download.png");

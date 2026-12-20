@@ -70,6 +70,7 @@ static const char *source=
     if(!CGSizeEqualToSize(self.drawableSize,pixels)) self.drawableSize=pixels;
     auto f=journey.appearance.render(time,(int)_index,size.width/size.height,light);
     journey.prepare(f,time,(int)_index);
+    f.sound=sound;
     if(_windowed) {
         NSPoint p=[self convertPoint:self.window.mouseLocationOutsideOfEventStream fromView:nil];
         NSSize b=self.bounds.size;

@@ -98,7 +98,7 @@ void runSoak(Renderer& r,bool fast) {
     puts("Completed 8 hours of animation");
 }
 void benchmark(Renderer& r) {
-    for (int displays:{1,2}) for(int art=0;art<6;art++) {
+    for (int displays:{1,2}) for(int art=0;art<count;art++) {
         Size s{1920,1080};
         Surface a(r,s),b(r,s);
         Timing timing(r);
@@ -137,11 +137,11 @@ int main(int argc,char** argv) try {
     if(cmd=="bench") { benchmark(r);return 0; }
     if(cmd=="soak") { runSoak(r,argc==3 && std::string(argv[2])=="--fast");return 0; }
     if(cmd=="capture" && argc>=10) {
-        // File, width, height, art 1..3, start seconds, frames, seconds/frame, display, brightness.
+        // File, width, height, art 1..count, start seconds, frames, seconds/frame, display, brightness.
         std::ofstream out(argv[2],std::ios::binary);
         const Size s{unsigned(std::stoi(argv[3])),unsigned(std::stoi(argv[4]))};
         Surface surf(r,s);
-        int index=std::stoi(argv[5])-1;require(index>=-1&&index<6);
+        int index=std::stoi(argv[5])-1;require(index>=-1&&index<count);
         for(int n=0;n<std::stoi(argv[7]);n++) {
             double t=std::stod(argv[6])+n*std::stod(argv[8]);
             int screen=std::stoi(argv[9]);

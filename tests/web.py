@@ -126,6 +126,22 @@ with sync_playwright() as p:
                 assert page.locator('.styles [aria-pressed=true]').inner_text()==next_name
             page.locator('#next-preset').click()
             assert page.locator('.styles [aria-pressed=true]').inner_text()==presets[1]
+            page.locator('[data-mode="1"]').focus()
+            page.keyboard.press('ArrowLeft')
+            page.keyboard.press('ArrowLeft')
+            assert page.locator('[data-mode]:focus').inner_text()==presets[-1]
+            for key in ('7','8','9'):
+                page.keyboard.press(key)
+                assert page.locator('.styles [aria-pressed=true]').inner_text()==presets[int(key)-1]
+            assert page.locator('[data-mode]').all_inner_texts()==presets and len(presets)==15
+            if page.locator('#live').is_visible():
+                page.get_by_label('Color Preferences').select_option(label='Teal')
+                page.locator('#chaos').focus()
+                for key,value in [('End','100'),('ArrowLeft','95'),('Home','0')]:
+                    page.keyboard.press(key)
+                    assert page.locator('#level').inner_text()==value
+                assert page.locator('.dimmer output').inner_text()=='20 min'
+            page.screenshot(path=f'build/demo-{engine}-{width}.png')
             page.locator('#expand-demo').click()
             page.keyboard.press('Escape')
             assert page.locator('#expand-demo').is_visible()
@@ -156,6 +172,21 @@ with sync_playwright() as p:
                     check_ember_camera(page)
             assert not errors,errors
             page.close()
+        page=browser.new_page(reduced_motion='reduce',viewport=dict(width=390,height=844))
+        page.add_init_script("""const get=HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext=function(type,...args){
+                return type==='webgl2' ? null : get.call(this,type,...args);
+            };""")
+        page.goto(base)
+        page.locator('[data-mode="0"]').click()
+        page.wait_for_selector('#fallback[src]')
+        for index,name in enumerate(presets):
+            page.locator(f'[data-mode="{index}"]').click()
+            assert page.locator('#fallback').get_attribute('src')==f'assets/{name.lower()}.mp4'
+            assert page.locator('#fallback').get_attribute('poster')==f'assets/{name.lower()}.webp'
+            assert page.locator('#fallback').evaluate('v=>v.paused')
+        assert page.locator('#tuning').is_hidden()
+        page.close()
         page=browser.new_page(reduced_motion='reduce')
         page.add_init_script("""Object.defineProperty(navigator,'userAgentData',{value:{
             mobile:false,platform:'Linux',getHighEntropyValues:async()=>({architecture:'arm',bitness:'64'})

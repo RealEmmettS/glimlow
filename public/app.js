@@ -147,7 +147,7 @@ document.addEventListener('pointermove', event => {
 const range = $('#minutes');
 function dim() {
   const t = (range.valueAsNumber - 20) / 10;
-  $('output').value = range.value + ' min';
+  $('.dimmer output').value = range.value + ' min';
   range.setAttribute('aria-valuetext', range.value + ' minutes');
   range.style.setProperty('--fill', t * 100 + '%');
   $('.night video').style.filter = 'brightness(' + (1 - .78 * ease(t)) + ')';
@@ -201,15 +201,16 @@ theatre.addEventListener('click', event => {
 document.addEventListener('keydown', event => {
   if ($('dialog[open]') || event.ctrlKey || event.metaKey || event.altKey) return;
   if (expanded && event.key === 'Escape') expand(false);
+  if (event.target.closest('input, select') && event.key !== 'Tab') return;
   if ((expanded || current === 1 || (!story && theatre.contains(document.activeElement))) && !event.repeat) {
     if (event.key.toLowerCase() === 'f') demo.next();
-    if (/^[1-6]$/.test(event.key)) demo.select(Number(event.key) - 1);
+    if (/^[1-9]$/.test(event.key)) demo.select(Number(event.key) - 1);
   }
   if (event.key !== 'Tab') return;
   if (expanded) { reveal(); return; }
   if (!story) return;
   // Keep the next section reachable by Tab even when fixed panels are inert.
-  const controls = i => [...panels[i].querySelectorAll('a, button:not([hidden]), input')];
+  const controls = i => [...panels[i].querySelectorAll('a, button:not([hidden]), input, select')];
   const direction = event.shiftKey ? -1 : 1;
   const next = current + direction;
   if (panels[next] && event.target === controls(current).at(direction === 1 ? -1 : 0)) {

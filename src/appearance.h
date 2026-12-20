@@ -6,9 +6,10 @@ namespace sf {
 struct Appearance {
     double changed=-2, adjusted=0, offset=0;
     float hue=0, shift=0, strength=0, target=0;
-    double from=0, to=0;
+    double from=0, to=0, initialRate=0;
+    static double rate(double x) {return x<0?.85*x:.18*x;}
     explicit Appearance(Preferences p={}):hue(palettes[p.color].hue/360.f),
-        strength(p.color?1.f:0.f),target(strength),from((p.chaos-50)/50.),to(from) {}
+        strength(p.color?1.f:0.f),target(strength),from((p.chaos-50)/50.),to(from),initialRate(rate(from)) {}
 
     Vec4 palette(double t) const {
         float u=float(ease((t-changed)/1.2));
@@ -31,11 +32,14 @@ struct Appearance {
     double artTime(double t) const {
         double dt=t-adjusted,u=std::clamp(dt/.8,0.,1.);
         double ramp=.8*u*u*u*(1-.5*u)+std::max(0.,dt-.8);
-        auto rate=[](double x){return x<0?.85*x:3*x;};
-        return t+offset+dt*rate(from)+ramp*(rate(to)-rate(from));
+        return t+offset+dt*initialRate+ramp*(rate(to)-initialRate);
     }
     void chaos(double t,int value) {
-        offset=artTime(t)-t;from=level(t);to=(value-50)/50.;adjusted=t;
+        offset=artTime(t)-t;
+        // A reversal partway across 50 must start at the actual instantaneous
+        // rate, which can differ from rate(level(t)) across the two slopes.
+        initialRate+=(rate(to)-initialRate)*ease((t-adjusted)/.8);
+        from=level(t);to=(value-50)/50.;adjusted=t;
     }
     Frame render(double t,int screen,float aspect,float light=1) const {
         auto f=frame(artTime(t),screen,aspect,light,level(t));

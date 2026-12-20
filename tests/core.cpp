@@ -44,7 +44,7 @@ int main(int argc,char **argv) {
     assert(preferredStyle(std::string_view("Prism\0",6))==Art::Evolve);
     for(int slot=0;slot<=count;slot++) {
         auto saved=styleAt(slot);
-        assert(saved==choiceForKey('0'+slot) && preferredStyle(styleName(saved))==saved);
+        assert((slot>9 || saved==choiceForKey('0'+slot)) && preferredStyle(styleName(saved))==saved);
         for(int screen:{0,1,3}) {
             Journey live({saved});
             for(double t:{0.,.5,2.6,450.,1080.,5400.,86400.}) {
@@ -73,7 +73,7 @@ int main(int argc,char **argv) {
         Journey j(p);
         auto f=j.appearance.render(0,1,1);
         assert(f.theme.y==(color!=0) && f.theme.x==palettes[color].hue/360.f);
-        assert(std::abs(j.appearance.artTime(10)-(level==50?10.:level?40.:1.5))<1e-6);
+        assert(std::abs(j.appearance.artTime(10)-(level==50?10.:level?11.8:1.5))<1e-6);
         j.select(10,1,Art::Echo);
         j.apply(11,1,p,Setting::Color);
         j.apply(12,1,p,Setting::Chaos);
@@ -81,13 +81,66 @@ int main(int argc,char **argv) {
         j.apply(14,1,p,Setting::Style);
         assert(j.target==Art::Prism && j.weights(17,1)[int(Art::Prism)]==1);
     }
+    static_assert(count==15);
+    assert(presetKey('9') && !presetKey(':') && !presetKey('A'));
+    assert(Preferences::decode("Ember Green 75").enabled==allStyles);
+    Preferences listPrefs{Art::Evolve,3,65,true,0b100000010000101};
+    assert(Preferences::decode(listPrefs.encode())==listPrefs);
+    for(auto bad:{"Ink Teal 30 1 0","Silk Auto 50 1 32768","Prism Auto 50 2 1","Silk Auto 50 0 3x"})
+        assert(Preferences::decode(bad)==Preferences{});
+    // Exercise every inclusion list, including the one- and two-style cases.
+    for(unsigned mask=1;mask<=allStyles;mask++) {
+        Preferences subset;
+        subset.enabled=mask;
+        subset.shuffle=true;
+        Rotation sequence(subset,17);
+        unsigned observed=0;
+        int previous=-1;
+        for(int step=0;step<sequence.size*2;step++) {
+            int index=sequence.at(step);
+            assert(sequence.size==1 || index!=previous);
+            previous=index;
+            assert(!(observed & (1u<<index)));
+            observed|=1u<<index;
+            if((step+1)%sequence.size==0) {
+                assert(observed==mask);
+                observed=0;
+            }
+        }
+    }
+    Journey rotation(listPrefs,312);
+    int last=-1;
+    for(int round=0;round<50;round++) {
+        unsigned used=0;
+        for(int j=0;j<4;j++) {
+            int selected=dominant(rotation.weights((4*round+j)*540.+100,0));
+            assert(selected!=last && !(used & (1u<<selected)));
+            last=selected;
+            used|=1u<<selected;
+        }
+        assert(used==listPrefs.enabled);
+    }
+    auto beforeChange=rotation.weights(430,0);
+    listPrefs.shuffle=false;
+    rotation.apply(430,0,listPrefs,Setting::Rotation);
+    assert(beforeChange==rotation.weights(430,0));
+    for(int j=0;j<4;j++) assert(dominant(rotation.weights((j+4)*540.+100,0))==(std::array{0,2,7,14}.at(j)));
+    listPrefs.enabled=1u<<14;
+    rotation.apply(2300,1,listPrefs,Setting::Rotation);
+    assert(rotation.weights(86400,1)[14]==1);
+    rotation.select(2500,1,Art::Ember);
+    rotation.apply(2504,1,listPrefs,Setting::Rotation);
+    assert(rotation.weights(2505,1)[4]==1);
     Journey interrupted;
     for(int i=0;i<100;i++) {
         double t=86400+i*.057;
         auto before=interrupted.appearance.render(t,1,1);
         Preferences p{Art::Silk,i%paletteCount,i%2?0:100};
         interrupted.apply(t,1,p,Setting::Color);
+        const auto& clock=interrupted.appearance;
+        double rate=(clock.artTime(t)-clock.artTime(t-.0001))*10000;
         interrupted.apply(t,1,p,Setting::Chaos);
+        assert(std::abs((clock.artTime(t+.0001)-clock.artTime(t))*10000-rate)<.001);
         auto after=interrupted.appearance.render(t,1,1);
         assert(std::abs(before.waves.x-after.waves.x)<1e-5);
         assert(std::abs(before.camera.x-after.camera.x)<1e-5);

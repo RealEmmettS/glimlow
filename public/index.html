@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#09070e">
   <title>Glimlow | A living screensaver for your desktop</title>
-  <meta name="description" content="Pick a favorite fractal, set a color theme and tune its motion. Try Glimlow for Windows, macOS or Linux.">
+  <meta name="description" content="Explore 15 animated styles. Pick a palette, tune Chaos or let your music shape the art in Glimlow for Windows, macOS and Linux.">
   <meta property="og:title" content="Glimlow">
-  <meta property="og:description" content="A living screensaver for your desktop, drawn in real time. Try the interactive demo.">
+  <meta property="og:description" content="A living screensaver with 15 real-time styles and optional music visualization. Try the interactive demo.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://raw.githubusercontent.com/RealEmmettS/glimlow/main/public/assets/share.jpg">
   <meta property="og:image:alt" content="Glimlow beside a glowing glass spiral">
@@ -56,7 +56,7 @@
       <div class="copy hero-copy">
         <img src="assets/mark.png" alt="" width="44" height="44">
         <h1 id="title"><span>Glimlow</span></h1>
-        <p>A living screensaver for your desktop. Six fractals, drawn in real time.</p>
+        <p>A living screensaver for your desktop. 15 styles drawn in real time.</p>
         <div class="actions">
           <a class="cta primary" data-download href="https://github.com/RealEmmettS/glimlow/releases/latest"><svg aria-hidden="true" class="icon"><use href="#download"/></svg><span>Choose download</span></a>
           <a class="cta link" href="#demo"><svg aria-hidden="true" class="icon"><use href="#play"/></svg>Try the demo</a>
@@ -71,20 +71,40 @@
     <div class="panel theatre">
       <div class="artwork">
         <video id="fallback" muted playsinline loop preload="none" poster="assets/abyss.webp" aria-hidden="true"></video>
-        <canvas id="live" aria-label="Interactive animated fractal preview" hidden></canvas>
+        <canvas id="live" aria-label="Interactive artwork preview" hidden></canvas>
       </div>
       <div class="console">
-        <div>
+        <div class="demo-title">
           <h2 id="demo-heading">See the math move.</h2>
-          <p id="caption">Press F to explore. Save your favorite in the desktop app.</p>
-          <div role="group" aria-label="Fractal styles" class="styles">
-            <button data-mode="0" aria-pressed="false">Silk</button>
-            <button data-mode="1" aria-pressed="false">Prism</button>
-            <button data-mode="2" aria-pressed="true">Abyss</button>
-            <button data-mode="3" aria-pressed="false">Bloom</button>
-            <button data-mode="4" aria-pressed="false">Ember</button>
-            <button data-mode="5" aria-pressed="false">Echo</button>
-          </div>
+          <p id="caption">Explore 15 styles.<span class="keys"> Press F for the next one.</span></p>
+        </div>
+        <div id="tuning" hidden>
+          <label for="palette">Color</label>
+          <select id="palette" aria-label="Color Preferences">
+            <option value="">Auto</option><option value="0">Red</option><option value="26">Orange</option>
+            <option value="48">Gold</option><option value="133">Green</option><option value="170">Teal</option>
+            <option value="214">Blue</option><option value="265">Violet</option><option value="329">Pink</option>
+          </select>
+          <label for="chaos">Chaos</label>
+          <input type="range" id="chaos" min="0" max="100" value="50" step="5">
+          <output for="chaos" id="level">50</output>
+        </div>
+        <div role="group" aria-label="Artwork styles" class="styles">
+          <button data-mode="0" aria-pressed="false">Silk</button>
+          <button data-mode="1" aria-pressed="false">Prism</button>
+          <button data-mode="2" aria-pressed="true">Abyss</button>
+          <button data-mode="3" aria-pressed="false">Bloom</button>
+          <button data-mode="4" aria-pressed="false">Ember</button>
+          <button data-mode="5" aria-pressed="false">Echo</button>
+          <button data-mode="6" aria-pressed="false">Aurora</button>
+          <button data-mode="7" aria-pressed="false">Tide</button>
+          <button data-mode="8" aria-pressed="false">Nebula</button>
+          <button data-mode="9" aria-pressed="false">Mercury</button>
+          <button data-mode="10" aria-pressed="false">Atlas</button>
+          <button data-mode="11" aria-pressed="false">Grove</button>
+          <button data-mode="12" aria-pressed="false">Eclipse</button>
+          <button data-mode="13" aria-pressed="false">Ink</button>
+          <button data-mode="14" aria-pressed="false">Chime</button>
         </div>
         <div class="player" role="group" aria-label="Preview controls">
           <button class="round" id="next-preset" aria-label="Next style" title="Next style (F)"><svg aria-hidden="true" class="icon"><use href="#next-style"/></svg></button>
@@ -94,7 +114,7 @@
       </div>
       <button class="round exit" aria-label="Exit expanded preview" title="Exit (Esc)" hidden><svg aria-hidden="true" class="icon"><use href="#close"/></svg></button>
       <span class="sr" role="status" id="selected"></span>
-      <noscript><a href="https://github.com/RealEmmettS/glimlow/releases/download/v1.1.0/Evolution.mp4">Watch the time-lapse</a></noscript>
+      <noscript><a href="assets/aurora.mp4">Watch Aurora</a></noscript>
     </div>
   </section>
 
@@ -108,7 +128,7 @@
       </div>
       <div class="copy">
         <h2 id="displays-heading">Every screen gets its own view.</h2>
-        <p>Let all six styles cycle or keep your favorite on every screen. Pick a color theme and turn Chaos up or down. Each display follows its own path.</p>
+        <p>Keep a favorite on every display or shuffle the styles you love. In the desktop app, let your music stir the details in Ambient or move the whole pattern in Visualizer.</p>
         <button class="text-action" data-dialog="performance">How it performs <svg aria-hidden="true" class="icon"><use href="#arrow"/></svg></button>
       </div>
     </div>
@@ -168,9 +188,10 @@
   <button class="round dismiss" aria-label="Close"><svg aria-hidden="true" class="icon"><use href="#close"/></svg></button>
   <h2 id="install-title">Set up Glimlow</h2>
   <p id="instructions"></p>
-  <p id="preferences">In the app, press <kbd>C</kbd> and choose a thumbnail under <strong>Preferred style</strong>. Every launch starts with that style. Choose <strong>Automatic</strong> to cycle through all six.</p>
-  <p><strong>Color Preferences</strong> sets the palette. Auto keeps the original colors. Adjust <strong>Chaos</strong> in steps of 5 from calm to wild. The original motion is 50.</p>
-  <p>For this session only, press <kbd>F</kbd> for the next style, <kbd>1</kbd>–<kbd>6</kbd> to pick one or <kbd>0</kbd> to cycle. Use the fullscreen icon to fill every display and <kbd>Esc</kbd> to return.</p>
+  <p id="preferences">In the app, press <kbd>C</kbd> and choose a thumbnail under <strong>Preferred style</strong>. Every launch starts with that style. Choose <strong>Automatic</strong> for Sequential or Shuffle. Both start with all 15 styles. Include just the ones you like, even if that’s only one.</p>
+  <p><strong>Color Preferences</strong> sets the palette. Auto keeps the original colors. Adjust <strong>Chaos</strong> in steps of 5. Start at 50, lower it for a gentle drift or raise it to watch new curls, branches and ripples emerge.</p>
+  <p><strong>System audio</strong> starts off. Choose Ambient for a subtle response or Visualizer for stronger movement. Glimlow processes playback locally, including calls and alerts. It never uses the microphone, saves sound or listens in screensaver mode.</p>
+  <p>For this session only, press <kbd>F</kbd> for the next style, <kbd>1</kbd>–<kbd>9</kbd> for the first nine styles or <kbd>0</kbd> to cycle. Use the fullscreen icon to fill every display and <kbd>Esc</kbd> to return.</p>
   <a class="cta primary" data-download href="https://github.com/RealEmmettS/glimlow/releases/latest"><svg aria-hidden="true" class="icon"><use href="#download"/></svg><span>Choose download</span></a>
 </dialog>
 <dialog id="performance" aria-labelledby="performance-title">

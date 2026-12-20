@@ -1,5 +1,5 @@
 """Compare spatial colour averages, tolerating per-pixel escape-time differences."""
-import json,os,subprocess,sys,tempfile
+import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 
 baseline=Path(__file__).with_name('frames.json')
@@ -26,7 +26,7 @@ def compare(index,rgba):
 if __name__=='__main__':
     refs=[]
     with tempfile.TemporaryDirectory() as folder:
-        for i in range(1,7):
+        for i,_ in enumerate(re.findall(r'PRESET\((\w+)\)',(baseline.parent.parent/'src/presets.def').read_text()),1):
             path=Path(folder)/'output.rgba'
             if sys.platform=='darwin':
                 raw=subprocess.check_output(['build-mac/GlimlowLab','192','108','1',str(i),'40'])

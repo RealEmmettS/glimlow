@@ -10,8 +10,10 @@ int main(int argc,char **argv) { @autoreleasepool {
     if(!r) return 2;
     fprintf(stderr,"Metal: %s\n",device.name.UTF8String);
     bool bench=argc==1;
+    if(!bench && argc<5) return 1;
     int w=bench?1920:atoi(argv[1]),h=bench?1080:atoi(argv[2]);
     int frames=bench?330:atoi(argv[3]),preset=bench?0:atoi(argv[4]);
+    if(w<=0 || h<=0 || frames<=0 || preset<0 || preset>sf::count+1) return 1;
     sf::Preferences prefs;
     if(argc>6) prefs.color=std::clamp(atoi(argv[6]),0,sf::paletteCount-1);
     if(argc>7) prefs.chaos=std::clamp(atoi(argv[7]),0,100);
@@ -28,11 +30,17 @@ int main(int argc,char **argv) { @autoreleasepool {
             for(int screen=0;screen<views;screen++) {
                 double t=(argc>5?atof(argv[5]):40)+n*(bench?.7:1./30.);
                 auto f=appearance.render(t,screen,float(w)/h);
+                // A controlled signal for visual tests, without opening an audio device.
+                if(argc>8) {
+                    float pulse=std::clamp(float(atof(argv[8])),0.f,1.f);
+                    f.sound={.72f*pulse,.43f*pulse,.57f*pulse,pulse};
+                }
                 sf::Weights a{};
                 if(!style) a=sf::automatic(t,screen);
                 else if(style>sf::count) {
-                    int k=int(n/78)%sf::count;
-                    float u=sf::ease((n%78)/78.);
+                    int interval=bench?20:78;
+                    int k=(n/interval)%sf::count;
+                    float u=sf::ease(double(n%interval)/interval);
                     a[k]=1-u;a[(k+1)%sf::count]=u;
                 } else a[style-1]=1;
                 sf::setWeights(f,a);

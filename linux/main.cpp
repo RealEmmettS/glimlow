@@ -1,6 +1,7 @@
 #include "activation.h"
 #include "preferred_style.h"
 #include "render.h"
+#include "system_audio.h"
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -27,7 +28,7 @@ double elapsed=0,prev=0,idle=0;
 double now(){return g_get_monotonic_time()/1.e6;}
 void toggle();
 void dismiss();
-void quit(){g_application_quit(G_APPLICATION(app));}
+void quit(){sf::systemAudio.stop();g_application_quit(G_APPLICATION(app));}
 bool externalPower(){
     std::error_code ec;
     bool battery=false;
@@ -54,6 +55,7 @@ gboolean draw(GtkGLArea *area,GdkGLContext*,gpointer data){
     if(w<1 || h<1) return TRUE;
     auto f=p.journey.appearance.render(elapsed,p.index,float(w)/h,sf::idleLight(full,now(),idle));
     p.journey.prepare(f,elapsed,p.index);
+    f.sound=sf::systemAudio.sample();
     if(!full) f.ui={float(w),float(h),p.hover?1.f:0.f,1};
     int scale=gtk_widget_get_scale_factor(GTK_WIDGET(area));
     try {
@@ -91,6 +93,10 @@ gboolean key(GtkEventControllerKey*,guint code,guint,GdkModifierType mods,gpoint
     else if(code==GDK_KEY_c){
         if(full)toggle();
         showSettings(panels.front()->window,panels.front()->journey.target,[](sf::Preferences prefs,sf::Setting setting){
+            if(setting==sf::Setting::Audio) {
+                if(!saver && !watch && !locked) sf::systemAudio.select(prefs.audio);
+                return;
+            }
             for(auto &p:panels) p->journey.apply(elapsed,p->index,prefs,setting);
         });
     }
@@ -196,6 +202,7 @@ gboolean tick(gpointer){
         active=true;gtk_gl_area_queue_render(p->area);
     }
     if(active)elapsed+=dt;
+    else sf::systemAudio.stop();
     power(active);
     return G_SOURCE_CONTINUE;
 }
@@ -207,7 +214,7 @@ void activate(GtkApplication*,gpointer){
         [](GDBusConnection*,const gchar*,const gchar*,const gchar*,const gchar*,GVariant *params,gpointer){
             if(!g_variant_is_of_type(params,G_VARIANT_TYPE("(b)")))return;
             gboolean on;g_variant_get(params,"(b)",&on);locked=on;
-            if(locked){power(false);if(watch)dismiss();}
+            if(locked){sf::systemAudio.stop();power(false);if(watch)dismiss();}
         },nullptr,nullptr);
     if(watch){
         g_application_hold(G_APPLICATION(app));

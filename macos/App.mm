@@ -1,4 +1,5 @@
 #import "Canvas.h"
+#include "system_audio.h"
 #import "PreferredStyle.h"
 #import <IOKit/pwr_mgt/IOPMLib.h>
 #import <IOKit/ps/IOPowerSources.h>
@@ -96,11 +97,15 @@ static bool onAC() {
     }
 }
 -(void)next:(id)sender {[self select:((GLCanvas*)_main.contentView)->journey.next(_elapsed)];}
--(void)choose:(NSMenuItem*)item {[self select:sf::choiceForKey('0'+(int)item.tag)];}
+-(void)choose:(NSMenuItem*)item {[self select:sf::styleAt((int)item.tag)];}
 -(void)updateApp:(id)sender {checkForUpdates();}
 -(void)preferences:(id)sender {
     if(_full) [self toggle:nil];
     showPreferences(((GLCanvas*)_main.contentView).playingStyle, ^(sf::Preferences choice,sf::Setting setting){
+        if(setting==sf::Setting::Audio) {
+            if(!self->_sleeping && !self->_off && !self->_locked) sf::systemAudio.select(choice.audio);
+            return;
+        }
         if(setting==sf::Setting::Style) { [self select:choice.style]; return; }
         GLCanvas *canvas=(GLCanvas*)self->_main.contentView;
         canvas->journey.apply(self->_elapsed,0,choice,setting);
@@ -139,9 +144,11 @@ static bool onAC() {
     BOOL visible=!_sleeping && !_off && !_locked && !_hidden && (_full?NSApp.isActive:(_main.occlusionState&NSWindowOcclusionStateVisible) && !_main.miniaturized);
     [self power:visible];[self cursor:_full && visible];
     double dt=std::clamp(now-_last,0.,.1);_last=now;
+    if(_main.miniaturized && !_full) sf::systemAudio.stop();
     if(!visible) return;
     _elapsed+=dt;
     for(NSWindow *w in (_full?_screens:@[_main])) {
+        ((GLCanvas*)w.contentView)->sound=sf::systemAudio.sample();
         if([(GLCanvas*)w.contentView render:_elapsed light:sf::idleLight(_full,now,_input)]) _frames++;
     }
 }
@@ -153,16 +160,16 @@ static bool onAC() {
     if([n isEqual:NSWorkspaceScreensDidWakeNotification]) _off=NO;
     if([n isEqual:NSWorkspaceSessionDidResignActiveNotification] || [n hasSuffix:@"screenIsLocked"]) _locked=YES;
     if([n isEqual:NSWorkspaceSessionDidBecomeActiveNotification] || [n hasSuffix:@"screenIsUnlocked"]) _locked=NO;
-    if(_off || _sleeping || _locked) [self power:NO];
+    if(_off || _sleeping || _locked) {sf::systemAudio.stop();[self power:NO];}
     _powerCheck=0;_last=CACurrentMediaTime();
 }
--(void)applicationDidHide:(NSNotification*)note {_hidden=YES;[self power:NO];}
+-(void)applicationDidHide:(NSNotification*)note {_hidden=YES;sf::systemAudio.stop();[self power:NO];}
 -(void)applicationDidUnhide:(NSNotification*)note {_hidden=NO;}
 -(void)applicationDidResignActive:(NSNotification*)note {
     if(_full) [self toggle:nil];
 }
 -(void)applicationDidChangeScreenParameters:(NSNotification*)note {[self displayChanged:note];}
--(void)applicationWillTerminate:(NSNotification*)note {[_clock invalidate];[self power:NO];[self cursor:NO];}
+-(void)applicationWillTerminate:(NSNotification*)note {[_clock invalidate];sf::systemAudio.stop();[self power:NO];[self cursor:NO];}
 -(BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)app {return YES;}
 -(BOOL)windowShouldClose:(NSWindow*)sender { [NSApp terminate:nil];return NO; }
 -(void)applicationDidFinishLaunching:(NSNotification*)note {
@@ -183,7 +190,7 @@ static bool onAC() {
     [art addItemWithTitle:@"Next Style    F" action:@selector(next:) keyEquivalent:@""].target=self;
     for(int i=0;i<=sf::count;i++){
         NSString *name=i?[NSString stringWithUTF8String:sf::names[i-1].data()]:@"Automatic";
-        NSMenuItem *item=[art addItemWithTitle:[NSString stringWithFormat:@"%@    %d",name,i] action:@selector(choose:) keyEquivalent:@""];
+        NSMenuItem *item=[art addItemWithTitle:(i<10 ? [NSString stringWithFormat:@"%@    %d",name,i] : name) action:@selector(choose:) keyEquivalent:@""];
         item.tag=i;item.target=self;
     }
     _main=[self window:NSMakeRect(0,0,960,540) full:NO index:0];

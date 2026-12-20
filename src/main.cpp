@@ -1,5 +1,6 @@
 #include "display.h"
 #include "options.h"
+#include "system_audio.h"
 #include <windowsx.h>
 #include <shellapi.h>
 #include <wtsapi32.h>
@@ -47,6 +48,10 @@ class App {
     std::unique_ptr<Timing> timing;
     HWND dialog=nullptr;
     settings::Playback playback{Art::Evolve,[this](Preferences prefs,Setting setting){
+        if(setting==Setting::Audio) {
+            if(options.mode==Mode::App && active()) systemAudio.select(prefs.audio);
+            return;
+        }
         for(size_t i=0;i<displays.size();i++) displays[i].journey.apply(elapsed,int(i),prefs,setting);
     }};
     void showSettings() {
@@ -82,6 +87,7 @@ class App {
         }
     }
     void quit() {
+        systemAudio.stop();
         running=false;
         power();
     }
@@ -301,7 +307,8 @@ class App {
         int n=0;
         for(auto& d:displays) {
             RECT b{}; GetClientRect(d.hwnd,&b);
-            Frame data=frame(elapsed,n,float(b.right)/std::max(1L,b.bottom),light);
+            Frame data=d.journey.appearance.render(elapsed,n,float(b.right)/std::max(1L,b.bottom),light);
+            data.sound=systemAudio.sample();
             auto style=d.journey.prepare(data,elapsed,n);
             ++n;
             if(!full && !preview()) {
@@ -363,6 +370,7 @@ void App::run() {
         if(!running) break;
         auto now=Clock::now();
         if(!active()) {
+            systemAudio.stop();
             MsgWaitForMultipleObjectsEx(0,nullptr,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
             last=next=Clock::now();
             continue;

@@ -18,7 +18,7 @@ inline void check(HRESULT hr, const char* what) {
 }
 class Renderer {
     ComPtr<ID3D11VertexShader> vertex;
-    ComPtr<ID3D11PixelShader> pixel[7];
+    ComPtr<ID3D11PixelShader> pixel[count+1];
     ComPtr<ID3D11Buffer> buffer;
 public:
     ComPtr<IDXGIFactory2> factory;

@@ -1,11 +1,6 @@
 #include "renderer.h"
 #include "Vertex.h"
-#include "Silk.h"
-#include "Prism.h"
-#include "Abyss.h"
-#include "Bloom.h"
-#include "Ember.h"
-#include "Echo.h"
+#include "artwork.h"
 #include "Mixed.h"
 #include <cstring>
 
@@ -35,13 +30,10 @@ Renderer::Renderer(bool software) {
     }
     if (!device) throw GraphicsError(E_FAIL,"Glimlow requires a Direct3D 11 graphics driver (feature level 10 or newer).");
     check(device->CreateVertexShader(VertexCode,sizeof VertexCode,nullptr,&vertex),"Cannot load vertex shader");
-    check(device->CreatePixelShader(SilkCode,sizeof SilkCode,nullptr,&pixel[0]),"Cannot load Silk");
-    check(device->CreatePixelShader(PrismCode,sizeof PrismCode,nullptr,&pixel[1]),"Cannot load Prism");
-    check(device->CreatePixelShader(AbyssCode,sizeof AbyssCode,nullptr,&pixel[2]),"Cannot load Abyss");
-    check(device->CreatePixelShader(BloomCode,sizeof BloomCode,nullptr,&pixel[3]),"Cannot load Bloom");
-    check(device->CreatePixelShader(EmberCode,sizeof EmberCode,nullptr,&pixel[4]),"Cannot load Ember");
-    check(device->CreatePixelShader(EchoCode,sizeof EchoCode,nullptr,&pixel[5]),"Cannot load Echo");
-    check(device->CreatePixelShader(MixedCode,sizeof MixedCode,nullptr,&pixel[6]),"Cannot load transition shader");
+#define PRESET(name) check(device->CreatePixelShader(name##Code,sizeof name##Code,nullptr,&pixel[int(Art::name)]),"Cannot load " #name);
+#include "presets.def"
+#undef PRESET
+    check(device->CreatePixelShader(MixedCode,sizeof MixedCode,nullptr,&pixel[count]),"Cannot load transition shader");
     D3D11_BUFFER_DESC desc{};
     desc.ByteWidth=sizeof(Frame);
     desc.BindFlags=D3D11_BIND_CONSTANT_BUFFER;

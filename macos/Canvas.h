@@ -11,6 +11,7 @@
 @public
     sf::Journey journey;
     sf::Quality quality;
+    sf::Vec4 sound;
 }
 @property(readonly) sf::Art playingStyle;
 @property(nonatomic) NSInteger index;

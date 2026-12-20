@@ -21,7 +21,7 @@ Press **C** in the app to open Settings. **Check for Updates** is beside the ver
 
 ### Install on Windows
 
-Run the MSI as administrator and open Glimlow from Start. In Settings, choose **Activate Glimlow** to make it your Windows screen saver. A green **Selected** checkmark confirms it is enabled. **Configure Timer** opens Windows Screen Saver Settings, where you can change the wait time. **Restore Previous Saver** returns to your earlier choice, including disabled playback, while keeping Glimlow installed. When there’s no selection to restore, **Choose Saver** opens the Windows picker. Upgrades preserve existing Screen Fractal screen saver paths. The portable EXE runs without installation. Automatic playback and managed upgrades require the MSI.
+Run the MSI as administrator and open Glimlow from Start. In Settings, choose **Activate Glimlow** to make it your Windows screen saver. A green **Selected** checkmark confirms it is enabled. **Configure Timer** opens Windows Screen Saver Settings, where you can change the wait time. **Restore Previous Saver** returns to your earlier choice, including disabled playback, while keeping Glimlow installed. When there’s no selection to restore, **Choose Saver** opens the Windows picker. Upgrades preserve existing Screen Fractal screen saver paths. The portable EXE runs without installation. Windows screen saver integration and managed upgrades require the MSI.
 
 ### Install on macOS
 
@@ -39,11 +39,24 @@ Automatic playback works with XScreenSaver idle reporting on X11, Wayland idle n
 
 ## Make Glimlow yours
 
-Press **C** to open Settings. These three choices take effect as you change them. Glimlow remembers them for your account on this computer, whether you launch the app or the screen saver starts when idle.
+Press **C** to open Settings. Your style, rotation, palette and Chaos settings take effect immediately. Your app and screen saver share those choices on this computer.
 
-- **Preferred style** shows six previews. Select one to keep it moving on every display without cycling. Each screen has its own view. Choose **Automatic** to bring back the rotation.
+- **Preferred style** shows 15 previews. Select one to keep it moving on every display without cycling. Each screen has its own view. Choose **Automatic** to bring back the rotation.
+- **Sequential** follows gallery order. **Shuffle** starts a fresh random order each session and plays each included style once per cycle. Both share one list with all 15 enabled by default. You can keep just one in the list. Choosing a favorite preserves your list.
 - **Color Preferences** centers the palette on Red, Orange, Gold, Green, Teal, Blue, Violet or Pink while keeping variations in hue, shadow and light. **Auto** keeps each style’s original colors.
-- **Chaos** changes how fast and how strongly the shapes move. The slider moves in steps of 5 from 0 to 100. Slide toward Calm for a gentler drift or Wild for faster, more intricate motion. **50** is the original motion.
+- **Chaos** moves in steps of 5 from 0 to 100. Choose 0 for a gentle drift and **50** for the original motion. Raise it toward 100 to see branches divide, currents cross and star fields curl. Style timing stays the same.
+
+**System audio** starts off each time the app opens. Select **Ambient** for subtle changes or **Visualizer** for stronger movement with the beat. System sound can include calls and notifications. Glimlow processes it locally, never stores it and never uses the microphone. Choose **Off** to stop. The automatic screen saver, preview and website never listen.
+
+### Explore the collection
+
+| Styles | What to watch for |
+| --- | --- |
+| Silk · Prism · Abyss | Braided strands, folding facets and curls inside a spiral |
+| Bloom · Ember · Echo | Opening petals, light across fiery ridges and paired ripples |
+| Aurora · Tide · Nebula | Curtains of light, pools of refracted color and clouds of stars |
+| Mercury · Atlas · Grove | Liquid metal, shifting contour lines and luminous branches |
+| Eclipse · Ink · Chime | A solar corona, blue pigment in a pale field and grains tracing standing waves |
 
 For example, save Prism, then press **4** in the app to explore Bloom. The next launch opens directly on Prism. Changing the color or Chaos while you explore keeps Prism as your favorite. The browser demo lets you try the styles without saving a choice.
 
@@ -54,13 +67,13 @@ Press **5** to try Ember. Its camera follows the glowing branches and adjusts to
 | In the app | What happens |
 | --- | --- |
 | Fullscreen icon, F11 or ⌃⌘F on Mac | Fill every connected display |
-| F | Advance one style for this session, wrapping from Echo to Silk |
-| 1–6 | Temporarily pick Silk, Prism, Abyss, Bloom, Ember or Echo |
+| F | Advance one style for this session, wrapping from Chime to Silk |
+| 1–9 | Temporarily pick Silk through Nebula in gallery order |
 | 0 | Resume automatic evolution for this session |
 | C | Open artwork and screen saver settings and check for updates |
 | Esc | Leave fullscreen |
 
-Press F or use **Next style** in the website demo. The apps blend between styles over 2.6 seconds, even if you advance again mid-transition. Automatic evolution gives each style about six minutes to develop and three minutes to transform.
+Press F, use the arrow keys on a thumbnail or choose **Next style** in the website demo. Try a color and adjust Chaos in browsers with WebGL 2. Other browsers can play recordings of each style. The apps blend between styles over 2.6 seconds, even if you advance again mid-transition. Automatic evolution gives each style about six minutes to develop and three minutes to transform.
 
 Fullscreen targets 30 fps and adapts shading resolution to GPU time. After 20 idle minutes the artwork dims gradually to 22% at 30 minutes. Hardware brightness stays unchanged. On external power, manual fullscreen requests wakefulness while active. System policies, screen locking, lid closure and manual sleep take precedence. Moving artwork cannot guarantee protection against burn-in.
 

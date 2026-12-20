@@ -1,6 +1,8 @@
 #include "activation.h"
 #include "preferred_style.h"
 #include "gallery.h"
+#include "system_audio.h"
+#include <bit>
 #include <filesystem>
 #include <string>
 
@@ -76,14 +78,55 @@ struct Settings {
     GtkWidget *activate,*active,*playback,*delay,*editor,*spin,*timer,*disable,*startup,*off;
     void (*play)(sf::Preferences,sf::Setting);
     GtkWidget *styles[sf::count+1],*checks[sf::count+1],*playing;
-    int saved=0;
-    void markChoice(sf::Art choice) {
+    GtkWidget *galleryTitle,*pageNumber,*hint,*back,*next,*edit,*all,*order,*audio,*audioStatus;
+    int saved=0,page=0;
+    bool editing=false;
+    guint audioTimer=0;
+    ~Settings(){if(audioTimer) g_source_remove(audioTimer);}
+    void displayAudio() {
+        auto mode=play?sf::systemAudio.selected():sf::AudioMode::Off;
+        updating=true;
+        gtk_drop_down_set_selected(GTK_DROP_DOWN(audio),guint(mode));
+        updating=false;
+        gtk_label_set_text(GTK_LABEL(audioStatus),!play?"Desktop app only":
+            sf::systemAudio.failed()?"Denied or unavailable":
+            sf::systemAudio.starting()?"Starting…":"");
+        if(mode!=sf::AudioMode::Off && !audioTimer) {
+            audioTimer=g_timeout_add(500,[](gpointer data)->gboolean{
+                auto s=static_cast<Settings*>(data);
+                s->displayAudio();
+                if(sf::systemAudio.selected()!=sf::AudioMode::Off) return G_SOURCE_CONTINUE;
+                s->audioTimer=0;
+                return G_SOURCE_REMOVE;
+            },this);
+        }
+    }
+    void displayGallery(sf::Preferences p) {
+        auto title=editing?"Included · "+std::to_string(std::popcount(p.enabled))+" of "+std::to_string(sf::count)
+            :p.style==sf::Art::Evolve?std::string("Preferred style"):"Preferred style · "+std::string(sf::styleName(p.style));
+        gtk_label_set_text(GTK_LABEL(galleryTitle),title.c_str());
+        auto number=std::to_string(page+1)+" / "+std::to_string((sf::count+5)/6);
+        gtk_label_set_text(GTK_LABEL(pageNumber),number.c_str());
+        gtk_button_set_label(GTK_BUTTON(edit),editing?"Done":"Edit rotation");
+        gtk_widget_set_visible(hint,page==(sf::count-1)/6);
+        gtk_label_set_text(GTK_LABEL(hint),editing?"Sequential and Shuffle share this list. Keep at least one style."
+            :"A favorite pauses rotation. Choose Automatic to resume.");
+        gtk_widget_set_visible(all,editing);
+        gtk_drop_down_set_selected(GTK_DROP_DOWN(order),p.shuffle?1:0);
         for(int i=0;i<=sf::count;i++) {
-            bool selected=sf::styleAt(i)==choice;
+            unsigned bit=i?1u<<(i-1):0;
+            bool selected=editing?(p.enabled&bit)!=0:sf::styleAt(i)==p.style;
+            auto name=std::string(sf::styleName(sf::styleAt(i)));
+            if(editing && i) name="Include "+name+" in Automatic";
+            gtk_accessible_update_property(GTK_ACCESSIBLE(styles[i]),GTK_ACCESSIBLE_PROPERTY_LABEL,name.c_str(),-1);
+            gtk_widget_set_visible(styles[i],i?(i-1)/6==page:!editing);
+            gtk_widget_set_sensitive(styles[i],!editing || p.enabled!=bit);
+            gtk_widget_set_tooltip_text(styles[i],editing && p.enabled==bit?"Keep at least one style in Automatic.":name.c_str());
             gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(styles[i]),selected);
             if(selected) gtk_widget_add_css_class(styles[i],"suggested-action");
             else gtk_widget_remove_css_class(styles[i],"suggested-action");
-            gtk_widget_set_opacity(checks[i],selected?1:0);
+            gtk_label_set_text(GTK_LABEL(checks[i]),selected?"✓":"□");
+            gtk_widget_set_opacity(checks[i],selected||editing?1:0);
         }
     }
     void displayPlaying(sf::Art style) {
@@ -94,7 +137,7 @@ struct Settings {
     bool updating=false;
     void refreshAppearance(sf::Preferences p) {
         updating=true;
-        markChoice(p.style);
+        displayGallery(p);
         gtk_drop_down_set_selected(GTK_DROP_DOWN(color),p.color);
         gtk_range_set_value(GTK_RANGE(chaos),p.chaos);
         gtk_label_set_text(GTK_LABEL(amount),std::to_string(p.chaos).c_str());
@@ -104,7 +147,32 @@ struct Settings {
         if(updating) return;
         auto choice=glimlow::favorite();
         auto setting=sf::Setting::Style;
-        if(button==color) {
+        if(button==next || button==back || button==edit) {
+            constexpr int pages=(sf::count+5)/6;
+            if(button==edit) {
+                editing=!editing;
+                if(!editing && choice.style!=sf::Art::Evolve) page=int(choice.style)/6;
+            } else page=(page+(button==next?1:-1)+pages)%pages;
+            refreshAppearance(choice);
+            return;
+        }
+        if(button==audio) {
+            auto index=gtk_drop_down_get_selected(GTK_DROP_DOWN(audio));
+            if(play && index<=guint(sf::AudioMode::Visualizer)) {
+                choice.audio=sf::AudioMode(index);
+                play(choice,sf::Setting::Audio);
+            }
+            displayAudio();
+            return;
+        }
+        if(button==order) {
+            setting=sf::Setting::Rotation;
+            choice.shuffle=gtk_drop_down_get_selected(GTK_DROP_DOWN(order))==1;
+        } else if(button==all) {
+            setting=sf::Setting::Rotation;
+            if(choice.enabled==sf::allStyles) return;
+            choice.enabled=sf::allStyles;
+        } else if(button==color) {
             setting=sf::Setting::Color;
             auto index=gtk_drop_down_get_selected(GTK_DROP_DOWN(color));
             if(index>=sf::paletteCount) return;
@@ -118,7 +186,12 @@ struct Settings {
             if(level==choice.chaos) return;
             choice.chaos=level;
         } else {
-            choice.style=sf::styleAt(int(std::find(styles,styles+sf::count+1,button)-styles));
+            int slot=int(std::find(styles,styles+sf::count+1,button)-styles);
+            if(editing && slot>0) {
+                setting=sf::Setting::Rotation;
+                choice.enabled^=1u<<(slot-1);
+                if(!choice.enabled) {refreshAppearance(glimlow::favorite());return;}
+            } else choice.style=sf::styleAt(slot);
         }
         if(!glimlow::saveFavorite(choice)){
             refreshAppearance(glimlow::favorite());
@@ -130,7 +203,7 @@ struct Settings {
         }
         if(setting==sf::Setting::Style) displayPlaying(choice.style);
         refreshAppearance(choice);
-        play(choice,setting);
+        if(play) play(choice,setting);
     }
     void appearanceControls(GtkWidget *root) {
         auto palette=box(GTK_ORIENTATION_HORIZONTAL,8);
@@ -142,7 +215,7 @@ struct Settings {
         gtk_widget_set_size_request(color,168,-1);
         gtk_accessible_update_property(GTK_ACCESSIBLE(color),GTK_ACCESSIBLE_PROPERTY_LABEL,"Color Preferences",-1);
         append(palette,heading);append(palette,color);
-        margins(palette,0,7);
+        margins(palette,0,4);
         append(root,palette);
         auto motion=box(GTK_ORIENTATION_HORIZONTAL,8);
         amount=label("50","dim-label");
@@ -151,12 +224,27 @@ struct Settings {
         gtk_range_set_increments(GTK_RANGE(chaos),sf::chaosStep,10);
         gtk_widget_set_hexpand(chaos,TRUE);
         gtk_accessible_update_property(GTK_ACCESSIBLE(chaos),GTK_ACCESSIBLE_PROPERTY_LABEL,"Chaos",-1);
-        gtk_widget_set_tooltip_text(chaos,"Change the speed and intensity of motion. 50 is the original motion.");
+        gtk_widget_set_tooltip_text(chaos,"Change motion and pattern complexity. 50 is the original motion.");
         append(motion,label("Chaos","heading"));append(motion,amount);
         append(motion,label("Calm","dim-label"));append(motion,chaos);append(motion,label("Wild","dim-label"));
         append(root,motion);
+        auto sound=box(GTK_ORIENTATION_HORIZONTAL,8);
+        const char *modes[]={"Off","Ambient","Visualizer",nullptr};
+        audio=gtk_drop_down_new_from_strings(modes);
+        gtk_widget_set_sensitive(audio,play!=nullptr);
+        gtk_widget_set_size_request(audio,168,-1);
+        gtk_accessible_update_property(GTK_ACCESSIBLE(audio),GTK_ACCESSIBLE_PROPERTY_LABEL,"System audio",-1);
+        audioStatus=label("","dim-label");
+        gtk_widget_set_hexpand(audioStatus,TRUE);
+        append(sound,label("System audio","heading"));append(sound,audioStatus);append(sound,audio);
+        append(root,sound);
+        append(root,label("Processed locally this session, including calls and alerts. No microphone.","dim-label"));
+        gtk_widget_set_name(color,"palette");
+        gtk_widget_set_name(order,"order");
+        gtk_widget_set_name(audio,"audio");
+        displayAudio();
         refreshAppearance(glimlow::favorite());
-        g_signal_connect(color,"notify::selected",G_CALLBACK(+[](GtkWidget *button,GParamSpec*,gpointer data){
+        for(auto control:{color,order,audio}) g_signal_connect(control,"notify::selected",G_CALLBACK(+[](GtkWidget *button,GParamSpec*,gpointer data){
             static_cast<Settings*>(data)->choose(button);
         }),this);
         g_signal_connect(chaos,"value-changed",G_CALLBACK(+[](GtkWidget *button,gpointer data){
@@ -165,22 +253,51 @@ struct Settings {
     }
     void gallery(GtkWidget *root,sf::Art initial) {
         auto heading=box(GTK_ORIENTATION_HORIZONTAL,8);
-        auto title=label("Preferred style","heading");
-        gtk_widget_set_hexpand(title,TRUE);
+        auto action=[this](const char *title) {
+            auto button=gtk_button_new_with_label(title);
+            g_signal_connect(button,"clicked",G_CALLBACK(+[](GtkWidget *button,gpointer data){
+                static_cast<Settings*>(data)->choose(button);
+            }),this);
+            return button;
+        };
+        auto preferred=glimlow::favorite().style;
+        page=preferred==sf::Art::Evolve?0:int(preferred)/6;
+        galleryTitle=label("Preferred style","heading");
+        gtk_widget_set_hexpand(galleryTitle,TRUE);
+        pageNumber=label("","dim-label");
+        back=action("‹");next=action("›");
+        for(auto arrow:{back,next}) {
+            auto name=arrow==back?"Previous styles":"Next styles";
+            gtk_widget_set_tooltip_text(arrow,name);
+            gtk_accessible_update_property(GTK_ACCESSIBLE(arrow),GTK_ACCESSIBLE_PROPERTY_LABEL,name,-1);
+        }
         playing=label("","dim-label");
         displayPlaying(initial);
-        append(heading,title);append(heading,playing);
-        margins(heading,0,9);
+        for(auto child:{galleryTitle,back,pageNumber,next,playing}) append(heading,child);
+        margins(heading,0,4);
         append(root,heading);
+        auto rotation=box(GTK_ORIENTATION_HORIZONTAL,8);
+        const char *orders[]={"Sequential","Shuffle",nullptr};
+        order=gtk_drop_down_new_from_strings(orders);
+        gtk_accessible_update_property(GTK_ACCESSIBLE(order),GTK_ACCESSIBLE_PROPERTY_LABEL,"Automatic order",-1);
+        edit=action("Edit rotation");
+        all=action("Include all");
+        gtk_widget_set_hexpand(all,TRUE);
+        gtk_widget_set_margin_bottom(rotation,6);
+        append(root,rotation);
         auto grid=gtk_grid_new();
         gtk_grid_set_column_homogeneous(GTK_GRID(grid),TRUE);
         gtk_grid_set_column_spacing(GTK_GRID(grid),8);
         gtk_grid_set_row_spacing(GTK_GRID(grid),6);
+        gtk_widget_set_size_request(grid,-1,164);
+        gtk_grid_set_row_homogeneous(GTK_GRID(grid),TRUE);
         append(root,grid);
+        hint=label("","dim-label");
+        gtk_label_set_xalign(GTK_LABEL(hint),.5);
+        gtk_grid_attach(GTK_GRID(grid),hint,0,(sf::count+2)/3,3,1);
         for(int i=0;i<=sf::count;i++){
             auto name=sf::styleName(sf::styleAt(i)).data();
             auto button=styles[i]=gtk_toggle_button_new();
-            if(i) gtk_toggle_button_set_group(GTK_TOGGLE_BUTTON(button),GTK_TOGGLE_BUTTON(styles[0]));
             gtk_accessible_update_property(GTK_ACCESSIBLE(button),GTK_ACCESSIBLE_PROPERTY_LABEL,name,-1);
             auto content=box(GTK_ORIENTATION_VERTICAL,3);
             auto caption=box(GTK_ORIENTATION_HORIZONTAL,5);
@@ -202,13 +319,11 @@ struct Settings {
                     },pixels,g_object_unref);
                 append(content,picture);
                 gtk_widget_set_halign(caption,GTK_ALIGN_CENTER);
-                gtk_grid_attach(GTK_GRID(grid),button,(i-1)%3,1+(i-1)/3,1,1);
+                gtk_grid_attach(GTK_GRID(grid),button,(i-1)%3,(i-1)/3,1,1);
             }else{
-                auto hint=label("Cycle through all styles", "dim-label");
-                gtk_widget_set_hexpand(hint,TRUE);
-                gtk_label_set_xalign(GTK_LABEL(hint),1);
-                append(caption,hint);
-                gtk_grid_attach(GTK_GRID(grid),button,0,0,3,1);
+                gtk_widget_set_hexpand(button,TRUE);
+                gtk_widget_set_halign(caption,GTK_ALIGN_CENTER);
+                for(auto child:{button,all,order,edit}) append(rotation,child);
             }
             append(content,caption);
             gtk_button_set_child(GTK_BUTTON(button),content);
@@ -274,7 +389,7 @@ GtkWindow *showSettings(GtkWindow *parent,sf::Art initial,void (*play)(sf::Prefe
     g_object_set_data_full(G_OBJECT(window),"settings",s,[](gpointer data){delete static_cast<Settings*>(data);});
     auto root=box(GTK_ORIENTATION_VERTICAL,0);
     gtk_window_set_child(window,root);
-    margins(root,22,14);
+    margins(root,20,10);
     // The same relative path works for native packages and mounted AppImages.
     auto file=std::filesystem::read_symlink("/proc/self/exe").parent_path().parent_path()
         / "share/icons/hicolor/256x256/apps/glimlow.png";
@@ -286,7 +401,7 @@ GtkWindow *showSettings(GtkWindow *parent,sf::Art initial,void (*play)(sf::Prefe
     append(root,row(icon,"Glimlow",version,update,true));
     s->gallery(root,initial);
     auto heading=label("Screen Saver","heading");
-    gtk_widget_set_margin_top(heading,12);gtk_widget_set_margin_bottom(heading,9);
+    gtk_widget_set_margin_top(heading,7);gtk_widget_set_margin_bottom(heading,6);
     append(root,heading);
     auto group=gtk_frame_new(nullptr);
     gtk_widget_add_css_class(group,"view");

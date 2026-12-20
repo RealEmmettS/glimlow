@@ -2,6 +2,8 @@
 #import "ScreenSaverSettings.h"
 #import "PreferredStyle.h"
 #include "gallery.h"
+#include "system_audio.h"
+#include <bit>
 
 static NSString *currentSaver() {
     NSAppleScript *read = [[NSAppleScript alloc] initWithSource:
@@ -200,6 +202,7 @@ static NSView *symbol(NSString *name, NSColor *color) {
 // Use a real button for focus, keyboard actions and accessibility. The artwork
 // stays in the app binary so the gallery works without network access.
 @interface GLStyleButton : NSButton
+@property BOOL editingRotation;
 @end
 @implementation GLStyleButton
 - (instancetype)initWithIndex:(int)i target:(id)target {
@@ -235,12 +238,18 @@ static NSView *symbol(NSString *name, NSColor *color) {
     [self.image drawInRect:frame fromRect:NSZeroRect operation:NSCompositingOperationSourceOver
         fraction:self.highlighted?.72:1 respectFlipped:YES hints:nil];
     [NSGraphicsContext restoreGraphicsState];
+    if(self.editingRotation && !chosen) {
+        NSBezierPath *empty=[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(NSMaxX(frame)-22,6,18,18) xRadius:4 yRadius:4];
+        [[NSColor.blackColor colorWithAlphaComponent:.65] setFill]; [empty fill];
+        [NSColor.whiteColor setStroke]; [empty stroke];
+    }
     if(chosen) {
         [accent setStroke];
         outline.lineWidth=3;
         [outline stroke];
         NSRect marker=NSMakeRect(NSMaxX(frame)-22,6,18,18);
-        NSBezierPath *circle=[NSBezierPath bezierPathWithOvalInRect:marker];
+        NSBezierPath *circle=self.editingRotation ? [NSBezierPath bezierPathWithRoundedRect:marker xRadius:4 yRadius:4]
+            : [NSBezierPath bezierPathWithOvalInRect:marker];
         [accent setFill]; [circle fill]; [NSColor.whiteColor setStroke]; [circle stroke];
         NSBezierPath *check=[NSBezierPath bezierPath];
         [check moveToPoint:NSMakePoint(NSMinX(marker)+4,15)];
@@ -269,11 +278,17 @@ static NSBox *settingsGroup() {
 
 @implementation GLSettingsController {
     NSString *_styleFile;
-    NSPopUpButton *_color;
+    NSPopUpButton *_color, *_order, *_audio;
+    NSTextField *_audioStatus, *_galleryTitle, *_pageNumber, *_hint;
+    NSTimer *_audioTimer;
+    NSButton *_automatic, *_all, *_edit;
+    NSArray<NSStackView *> *_tileRows;
+    int _page;
+    BOOL _editing;
     NSSlider *_chaos;
     NSTextField *_amount;
     NSTextField *_playing;
-    NSArray<NSButton *> *_styles;
+    NSArray<GLStyleButton *> *_styles;
     NSTextField *_selection, *_delay, *_previous;
     NSButton *_activate, *_restore;
     NSStackView *_selected;
@@ -282,16 +297,69 @@ static NSBox *settingsGroup() {
 - (void)displayPlaying:(sf::Art)style {
     _playing.stringValue=[NSString stringWithFormat:@"Playing now · %s",sf::styleName(style).data()];
 }
-- (void)markChoice:(sf::Art)choice {
-    for(NSButton *button in _styles) {
-        BOOL selected=sf::styleAt((int)button.tag)==choice;
+- (void)displayAudio {
+    BOOL available=self.playStyle!=nil;
+    _audio.enabled=available;
+    auto mode=available?sf::systemAudio.selected():sf::AudioMode::Off;
+    if(_audio.indexOfSelectedItem!=(int)mode) [_audio selectItemAtIndex:(int)mode];
+    _audioStatus.stringValue=!available ? @"Desktop app only" :
+        sf::systemAudio.failed() ? @"Denied or unavailable" :
+        sf::systemAudio.starting() ? @"Starting…" : @"";
+    if(mode==sf::AudioMode::Off || !self.window.isVisible) {
+        [_audioTimer invalidate];
+        _audioTimer=nil;
+    } else if(!_audioTimer) {
+        __weak GLSettingsController *owner=self;
+        _audioTimer=[NSTimer scheduledTimerWithTimeInterval:.5 repeats:YES block:^(NSTimer *timer){
+            if(!owner) [timer invalidate];
+            else [owner displayAudio];
+        }];
+    }
+}
+- (void)windowWillClose:(NSNotification *)note {
+    [_audioTimer invalidate];
+    _audioTimer=nil;
+}
+- (void)displayGallery:(sf::Preferences)p {
+    _automatic.state=p.style==sf::Art::Evolve?NSControlStateValueOn:NSControlStateValueOff;
+    _automatic.hidden=_editing;
+    _all.hidden=!_editing;
+    _edit.title=_editing?@"Done":@"Edit rotation";
+    _galleryTitle.stringValue=_editing?[NSString stringWithFormat:@"Included · %d of %d",std::popcount(p.enabled),sf::count]
+        :p.style==sf::Art::Evolve?@"Preferred style":[NSString stringWithFormat:@"Preferred style · %s",sf::styleName(p.style).data()];
+    [_order selectItemAtIndex:p.shuffle?1:0];
+    for(GLStyleButton *button in _styles) {
+        unsigned bit=1u<<(button.tag-1);
+        BOOL selected=_editing ? (p.enabled & bit)!=0 : sf::styleAt((int)button.tag)==p.style;
+        button.editingRotation=_editing;
+        button.enabled=!_editing || p.enabled!=bit;
+        button.toolTip=!button.enabled?@"Keep at least one style in Automatic.":nil;
         button.state=selected?NSControlStateValueOn:NSControlStateValueOff;
+        [button setAccessibilityRole:_editing?NSAccessibilityCheckBoxRole:NSAccessibilityRadioButtonRole];
+        [button setAccessibilityLabel:_editing?[NSString stringWithFormat:@"Include %@ in Automatic",button.title]:button.title];
         [button setAccessibilityValue:@(selected)];
         button.needsDisplay=YES;
     }
+    constexpr int pages=(sf::count+5)/6;
+    _pageNumber.stringValue=[NSString stringWithFormat:@"%d / %d",_page+1,pages];
+    for(int i=0;i<(int)_tileRows.count;i++) _tileRows[i].hidden=i/2!=_page;
+    _hint.hidden=_page!=pages-1;
+    _hint.stringValue=_editing?@"Sequential and Shuffle share this list. Keep at least one style."
+        :@"A favorite pauses rotation. Choose Automatic to resume.";
+}
+- (void)browse:(NSButton *)sender {
+    constexpr int pages=(sf::count+5)/6;
+    _page=(_page+(int)sender.tag+pages)%pages;
+    [self displayGallery:gl::favorite(_styleFile)];
+}
+- (void)editRotation:(id)sender {
+    _editing=!_editing;
+    auto p=gl::favorite(_styleFile);
+    if(!_editing && p.style!=sf::Art::Evolve) _page=int(p.style)/6;
+    [self displayGallery:p];
 }
 - (void)displayPreferences:(sf::Preferences)p {
-    [self markChoice:p.style];
+    [self displayGallery:p];
     [_color selectItemAtIndex:p.color];
     _chaos.integerValue=p.chaos;
     _amount.stringValue=[NSString stringWithFormat:@"%d",p.chaos];
@@ -299,7 +367,22 @@ static NSBox *settingsGroup() {
 - (void)change:(id)sender {
     auto choice=gl::favorite(_styleFile);
     sf::Setting setting=sf::Setting::Style;
-    if(sender==_color) {
+    if(sender==_audio) {
+        if(self.playStyle) {
+            choice.audio=sf::AudioMode(_audio.indexOfSelectedItem);
+            self.playStyle(choice,sf::Setting::Audio);
+        }
+        [self displayAudio];
+        return;
+    } else if(sender==_order) {
+        setting=sf::Setting::Rotation;
+        choice.shuffle=_order.indexOfSelectedItem==1;
+    } else if(sender==_all || (_editing && [sender isKindOfClass:GLStyleButton.class])) {
+        setting=sf::Setting::Rotation;
+        auto enabled=sender==_all?sf::allStyles:choice.enabled^(1u<<([sender tag]-1));
+        if(!enabled || enabled==choice.enabled) { [self displayGallery:choice]; return; }
+        choice.enabled=enabled;
+    } else if(sender==_color) {
         setting=sf::Setting::Color;
         choice.color=(int)_color.indexOfSelectedItem;
     } else if(sender==_chaos) {
@@ -343,7 +426,7 @@ static NSBox *settingsGroup() {
     _chaos.allowsTickMarkValuesOnly=YES;
     _chaos.altIncrementValue=sf::chaosStep;
     [_chaos setAccessibilityLabel:@"Chaos"];
-    _chaos.toolTip=@"Change the speed and intensity of motion. 50 is the original motion.";
+    _chaos.toolTip=@"Change motion and pattern complexity. 50 is the original motion.";
     _amount=label(@"50",12,NSFontWeightMedium);
     _amount.font=[NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightRegular];
     [_amount.widthAnchor constraintEqualToConstant:27].active=YES;
@@ -351,39 +434,69 @@ static NSBox *settingsGroup() {
     NSStackView *motion=[NSStackView stackViewWithViews:@[label(@"Chaos",13,NSFontWeightSemibold),_amount,
         label(@"Calm",11,NSFontWeightRegular),_chaos,label(@"Wild",11,NSFontWeightRegular)]];
     motion.alignment=NSLayoutAttributeCenterY;
-    NSStackView *controls=[NSStackView stackViewWithViews:@[color,motion]];
+    _audio=[[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    [_audio addItemsWithTitles:@[@"Off",@"Ambient",@"Visualizer"]];
+    _audio.target=self;_audio.action=@selector(change:);
+    [_audio setAccessibilityLabel:@"System audio"];
+    [_audio.widthAnchor constraintEqualToConstant:168].active=YES;
+    _audioStatus=label(@"",11,NSFontWeightRegular);
+    _audioStatus.textColor=NSColor.secondaryLabelColor;
+    [_audioStatus setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *sound=[NSStackView stackViewWithViews:@[label(@"System audio",13,NSFontWeightSemibold),_audioStatus,_audio]];
+    sound.alignment=NSLayoutAttributeCenterY;
+    NSTextField *notice=label(@"Processed locally this session, including calls and alerts. No microphone.",12,NSFontWeightRegular);
+    notice.textColor=NSColor.secondaryLabelColor;
+    NSStackView *controls=[NSStackView stackViewWithViews:@[color,motion,sound,notice]];
     controls.orientation=NSUserInterfaceLayoutOrientationVertical;
     controls.alignment=NSLayoutAttributeLeading;
-    controls.spacing=7;
+    controls.spacing=4;
     for(NSView *line in controls.arrangedSubviews) [line.widthAnchor constraintEqualToAnchor:controls.widthAnchor].active=YES;
     return controls;
 }
 - (NSBox *)gallery {
     NSBox *group=settingsGroup();
     NSView *body=group.contentView;
-    NSButton *automatic=[NSButton radioButtonWithTitle:@"Automatic" target:self action:@selector(change:)];
-    automatic.tag=0;
-    NSTextField *detail=label(@"Cycle through all styles",12,NSFontWeightRegular);
-    detail.textColor=NSColor.secondaryLabelColor;
+    _automatic=[NSButton radioButtonWithTitle:@"Automatic" target:self action:@selector(change:)];
+    _automatic.tag=0;
+    _all=[NSButton buttonWithTitle:@"Include all" target:self action:@selector(change:)];
+    _all.hidden=YES;
+    NSStackView *action=[NSStackView stackViewWithViews:@[_automatic,_all]];
+    _order=[[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    [_order addItemsWithTitles:@[@"Sequential",@"Shuffle"]];
+    [_order setAccessibilityLabel:@"Automatic order"];
+    _order.target=self;_order.action=@selector(change:);
+    _edit=[NSButton buttonWithTitle:@"Edit rotation" target:self action:@selector(editRotation:)];
+    [_edit.widthAnchor constraintEqualToConstant:116].active=YES;
     NSView *space=[NSView new];
     [space setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    NSStackView *line=[NSStackView stackViewWithViews:@[automatic,space,detail]];
+    NSStackView *line=[NSStackView stackViewWithViews:@[action,space,_order,_edit]];
     line.alignment=NSLayoutAttributeCenterY;
     NSBox *rule=[NSBox new]; rule.boxType=NSBoxSeparator;
-    NSMutableArray *buttons=[NSMutableArray arrayWithObject:automatic];
+    NSMutableArray *buttons=[NSMutableArray array],*tileRows=[NSMutableArray array];
     for(int i=0;i<sf::count;i++) [buttons addObject:[[GLStyleButton alloc] initWithIndex:i target:self]];
     _styles=buttons;
     NSStackView *rows=[NSStackView stackViewWithViews:@[line,rule]];
     rows.orientation=NSUserInterfaceLayoutOrientationVertical;
     rows.alignment=NSLayoutAttributeLeading;
-    rows.spacing=7;
-    for(int i=1;i<=sf::count;i+=3){
+    rows.spacing=5;
+    for(int i=0;i<sf::count;i+=3){
         NSStackView *tiles=[NSStackView stackViewWithViews:[buttons subarrayWithRange:NSMakeRange(i,3)]];
         tiles.spacing=6;
         tiles.distribution=NSStackViewDistributionFillEqually;
         [rows addArrangedSubview:tiles];
+        [tileRows addObject:tiles];
         [tiles.heightAnchor constraintEqualToConstant:78].active=YES;
     }
+    _tileRows=tileRows;
+    _hint=label(@"",12,NSFontWeightRegular);
+    _hint.textColor=NSColor.secondaryLabelColor;
+    _hint.alignment=NSTextAlignmentCenter;
+    [rows addArrangedSubview:_hint];
+    [rows setCustomSpacing:29 afterView:tileRows.lastObject];
+    // Reserve two rows on the last page as well, so browsing never moves the controls.
+    [rows.heightAnchor constraintEqualToConstant:196].active=YES;
+    rows.distribution=NSStackViewDistributionGravityAreas;
+
     [body addSubview:rows];
     rows.translatesAutoresizingMaskIntoConstraints=NO;
     for(NSView *line in rows.arrangedSubviews) [line.widthAnchor constraintEqualToAnchor:rows.widthAnchor].active=YES;
@@ -417,10 +530,24 @@ static NSBox *settingsGroup() {
         [NSButton buttonWithTitle:@"Check for Updates…" target:self action:@selector(update:)]);
     _playing=label(@"",12,NSFontWeightRegular);
     _playing.textColor=NSColor.secondaryLabelColor;
+    _playing.alignment=NSTextAlignmentRight;
+    [_playing.widthAnchor constraintEqualToConstant:140].active=YES;
     [self displayPlaying:gl::favorite(path).style];
     NSView *space=[NSView new];
     [space setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    NSStackView *styles=[NSStackView stackViewWithViews:@[label(@"Preferred style",13,NSFontWeightSemibold),space,_playing]];
+    _galleryTitle=label(@"Preferred style",13,NSFontWeightSemibold);
+    _pageNumber=label(@"",12,NSFontWeightMedium);
+    auto arrow=^(NSString *title,NSString *icon,int direction){
+        NSButton *button=[NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:icon accessibilityDescription:title]
+            target:self action:@selector(browse:)];
+        button.tag=direction;
+        button.toolTip=title;
+        [button setAccessibilityLabel:title];
+        button.controlSize=NSControlSizeSmall;
+        return button;
+    };
+    NSStackView *styles=[NSStackView stackViewWithViews:@[_galleryTitle,space,
+        arrow(@"Previous styles",@"chevron.left",-1),_pageNumber,arrow(@"Next styles",@"chevron.right",1),_playing]];
     styles.alignment=NSLayoutAttributeCenterY;
     NSBox *gallery=[self gallery];
     NSStackView *controls=[self appearanceControls];
@@ -485,22 +612,30 @@ static NSBox *settingsGroup() {
         [section.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-22].active = YES;
     }
     [NSLayoutConstraint activateConstraints:@[
-        [header.topAnchor constraintEqualToAnchor:view.topAnchor constant:16],
-        [styles.topAnchor constraintEqualToAnchor:header.bottomAnchor constant:12],
+        [header.topAnchor constraintEqualToAnchor:view.topAnchor constant:12],
+        [styles.topAnchor constraintEqualToAnchor:header.bottomAnchor constant:8],
         [gallery.topAnchor constraintEqualToAnchor:styles.bottomAnchor constant:7],
         [controls.topAnchor constraintEqualToAnchor:gallery.bottomAnchor constant:11],
         [heading.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:12],
         [group.topAnchor constraintEqualToAnchor:heading.bottomAnchor constant:8],
-        [group.bottomAnchor constraintEqualToAnchor:view.bottomAnchor constant:-22],
+        [group.bottomAnchor constraintEqualToAnchor:view.bottomAnchor constant:-15],
         [view.widthAnchor constraintEqualToConstant:464]
     ]];
-    [self refresh];
+    [self prepareToShow];
     [window setContentSize:view.fittingSize];
     return self;
 }
 
+- (void)prepareToShow {
+    auto style=gl::favorite(_styleFile).style;
+    _page=style==sf::Art::Evolve?0:int(style)/6;
+    _editing=NO;
+    [self refresh];
+}
 - (void)refresh {
-    [self displayPreferences:gl::favorite(_styleFile)];
+    auto p=gl::favorite(_styleFile);
+    [self displayPreferences:p];
+    [self displayAudio];
     [self displayPrevious:[NSUserDefaults.standardUserDefaults stringForKey:@"previousSaver"] delay:saverDelay()];
 }
 
@@ -553,6 +688,7 @@ void showPreferences(sf::Art playing, GLStyleAction play) {
     updatePlayingStyle(playing);
     NSWindow *window = controller.window;
     if (!window.isVisible) {
+        [controller prepareToShow];
         NSWindow *parent = NSApp.mainWindow;
         if (parent) {
             NSRect frame = window.frame;

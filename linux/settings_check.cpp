@@ -1,11 +1,18 @@
 #include "activation.h"
 #include "preferred_style.h"
+#include "system_audio.h"
 #include <filesystem>
 #include <cassert>
 #include <cstring>
 
 // Drive the real window with an in-memory autostart entry. No system changes.
-static int saved=0,writes=0,updates=0;
+static int saved=0,writes=0,updates=0,changes=0;
+static sf::Setting last=sf::Setting::Style;
+static std::shared_ptr<sf::AudioFeed> feed;
+std::unique_ptr<sf::AudioStream> sf::captureOutput(std::shared_ptr<sf::AudioFeed> source){
+    feed=source;
+    return std::make_unique<sf::AudioStream>();
+}
 int saverDelay(){return saved;}
 bool changeSaver(GtkWindow *,int n){saved=n;++writes;return true;}
 void checkUpdates(GtkWidget*,gpointer){++updates;}
@@ -19,10 +26,10 @@ static GtkWidget *find(GtkWidget *w,const char *text){
         if(auto found=find(child,text))return found;
     return nullptr;
 }
-static GtkWidget *control(GtkWidget *w,GType type) {
-    if(g_type_is_a(G_OBJECT_TYPE(w),type)) return w;
+static GtkWidget *control(GtkWidget *w,GType type,const char *name=nullptr) {
+    if(g_type_is_a(G_OBJECT_TYPE(w),type) && (!name || !g_strcmp0(name,gtk_widget_get_name(w)))) return w;
     for(auto c=gtk_widget_get_first_child(w);c;c=gtk_widget_get_next_sibling(c))
-        if(auto found=control(c,type)) return found;
+        if(auto found=control(c,type,name)) return found;
     return nullptr;
 }
 static void settle(){
@@ -52,7 +59,13 @@ int main(){
     assert(glimlow::styleFolder()==std::string(test)+"/glimlow");
     static sf::Art playing=sf::Art::Evolve;
     auto owner=GTK_WINDOW(gtk_window_new());
-    auto window=showSettings(owner,playing,[](sf::Preferences p,sf::Setting s){if(s==sf::Setting::Style)playing=p.style;});
+    auto apply=+[](sf::Preferences p,sf::Setting setting){
+        ++changes; last=setting;
+        if(setting==sf::Setting::Style) playing=p.style;
+        if(setting==sf::Setting::Audio) sf::systemAudio.select(p.audio);
+        else assert(p.audio==sf::AudioMode::Off);
+    };
+    auto window=showSettings(owner,playing,apply);
     auto body=GTK_WIDGET(window);
     auto click=[&](const char *text){
         auto button=find(body,text);
@@ -70,6 +83,10 @@ int main(){
     assert(!saved && !writes && !find(body,"Disable Autostart") && find(body,"10 minutes"));
     assert(bounds("Check for Updates…")<bounds("Activate Glimlow"));
     assert(bounds("Activate Glimlow")<bounds("Configure Timer…"));
+    auto order=GTK_DROP_DOWN(control(body,GTK_TYPE_DROP_DOWN,"order"));
+    auto audio=GTK_DROP_DOWN(control(body,GTK_TYPE_DROP_DOWN,"audio"));
+    assert(!changes && !feed && !std::filesystem::exists(glimlow::styleFolder()+"/playback"));
+    assert(gtk_drop_down_get_selected(order)==0 && gtk_drop_down_get_selected(audio)==0);
     auto pick=[&](sf::Art style){
         auto child=find(body,sf::styleName(style).data());
         assert(child);
@@ -79,9 +96,54 @@ int main(){
         assert(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(button)));
         assert(glimlow::favorite().style==style && playing==style && !writes);
     };
-    for(int i=1;i<=sf::count;i++) pick(sf::styleAt(i));
+    for(int i=1;i<=sf::count;i++) {
+        if(i>1 && (i-1)%6==0) click("›");
+        pick(sf::styleAt(i));
+    }
+    assert(find(body,"Chime") && !find(body,"Silk"));
+    gtk_drop_down_set_selected(order,1);
+    assert(last==sf::Setting::Rotation && glimlow::favorite().shuffle && playing==sf::Art::Chime);
+    click("Edit rotation");
+    for(int i=0;i<sf::count-1;i++) {
+        if(i%6==0) click("›");
+        auto label=find(body,sf::names[i].data());
+        auto tile=gtk_widget_get_ancestor(label,GTK_TYPE_TOGGLE_BUTTON);
+        assert(tile && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(tile)));
+        g_signal_emit_by_name(tile,"clicked");
+        assert(last==sf::Setting::Rotation && glimlow::favorite().enabled==(sf::allStyles<<(i+1)&sf::allStyles));
+    }
+    assert(!gtk_widget_get_sensitive(gtk_widget_get_ancestor(find(body,"Chime"),GTK_TYPE_TOGGLE_BUTTON)));
+    click("Include all");
+    assert(glimlow::favorite().enabled==sf::allStyles && glimlow::favorite().shuffle);
+    g_signal_emit_by_name(gtk_widget_get_ancestor(find(body,"Chime"),GTK_TYPE_TOGGLE_BUTTON),"clicked");
+    click("‹");
+    click("Done");
+    assert(find(body,"Chime") && playing==sf::Art::Chime && glimlow::favorite().style==playing);
+    auto before=glimlow::favorite();
+    gtk_drop_down_set_selected(order,0);
+    assert(!glimlow::favorite().shuffle && glimlow::favorite().enabled==before.enabled);
+    gtk_drop_down_set_selected(order,1);
+    assert(glimlow::favorite()==before);
+    assert(before.enabled==(sf::allStyles^(1u<<int(sf::Art::Chime))));
+    gtk_drop_down_set_selected(audio,1);
+    assert(last==sf::Setting::Audio && sf::systemAudio.starting() && glimlow::favorite()==before);
+    feed->state=sf::AudioState::Unavailable;
+    settle();settle();settle();
+    assert(find(body,"Denied or unavailable"));
+    gtk_drop_down_set_selected(audio,2);
+    assert(sf::systemAudio.selected()==sf::AudioMode::Visualizer && glimlow::favorite()==before);
+    auto other=showSettings(owner,playing,apply);
+    assert(find(GTK_WIDGET(other),"Chime") && !find(GTK_WIDGET(other),"Silk"));
+    assert(gtk_drop_down_get_selected(GTK_DROP_DOWN(control(GTK_WIDGET(other),GTK_TYPE_DROP_DOWN,"audio")))==2);
+    gtk_window_destroy(other);
+    auto standalone=showSettings(owner,playing,nullptr);
+    assert(!gtk_widget_get_sensitive(control(GTK_WIDGET(standalone),GTK_TYPE_DROP_DOWN,"audio")));
+    gtk_window_destroy(standalone);
+    gtk_drop_down_set_selected(audio,0);
+    assert(sf::systemAudio.selected()==sf::AudioMode::Off && glimlow::favorite()==before);
+    click("›");
     pick(sf::Art::Evolve);pick(sf::Art::Prism);
-    gtk_drop_down_set_selected(GTK_DROP_DOWN(control(body,GTK_TYPE_DROP_DOWN)),5);
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(control(body,GTK_TYPE_DROP_DOWN,"palette")),5);
     auto slider=GTK_RANGE(control(body,GTK_TYPE_SCALE));
     assert(gtk_adjustment_get_step_increment(gtk_range_get_adjustment(slider))==5);
     gtk_range_set_value(slider,72);
@@ -89,6 +151,7 @@ int main(){
     gtk_range_set_value(slider,73);
     assert(gtk_range_get_value(slider)==75);
     auto prefs=glimlow::favorite();
+    assert(prefs.shuffle && prefs.enabled==before.enabled);
     assert(prefs.color==5 && prefs.chaos==75 && prefs.style==sf::Art::Prism && !writes);
     settle();
     assert(bounds("Silk")<bounds("Bloom") && bounds("Bloom")<bounds("Activate Glimlow"));

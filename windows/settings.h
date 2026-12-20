@@ -4,6 +4,8 @@
 #include <commctrl.h>
 #include "update.h"
 #include "settings_view.h"
+#include "system_audio.h"
+#include <bit>
 namespace sf {
 constexpr auto desktopKey=L"Control Panel\\Desktop";
 constexpr auto prefsKey=L"Software\\Glimlow";
@@ -28,13 +30,51 @@ inline bool saveFavorite(Preferences prefs) {
     return store(prefsKey,L"Playback",text) && value(prefsKey,L"Playback")==text;
 }
 
+inline void displayAudio(HWND dlg,const settings::View &view) {
+    bool available=view.playback && view.playback->apply;
+    auto mode=available?systemAudio.selected():AudioMode::Off;
+    EnableWindow(GetDlgItem(dlg,181),available);
+    if(SendDlgItemMessageW(dlg,181,CB_GETCURSEL,0,0)!=int(mode))
+        SendDlgItemMessageW(dlg,181,CB_SETCURSEL,int(mode),0);
+    SetDlgItemTextW(dlg,182,!available?L"Desktop app only":systemAudio.failed()?L"Denied or unavailable":
+        systemAudio.starting()?L"Starting...":L"");
+    if(mode==AudioMode::Off) KillTimer(dlg,181);
+    else SetTimer(dlg,181,500,nullptr);
+}
 inline void displayPreferences(HWND dlg,settings::View &view,Preferences prefs) {
     auto playing=view.playback?view.playback->playing:prefs.style;
     auto text=(view.playback?L"Playing now · ":L"Saved · ")+settings::wide(styleName(playing));
     SetDlgItemTextW(dlg,115,text.c_str());
-    int slot=prefs.style==Art::Evolve?0:int(prefs.style)+1;
-    CheckRadioButton(dlg,150,156,150+slot);
-    for(int i=0;i<count;i++) InvalidateRect(GetDlgItem(dlg,161+i),nullptr,FALSE);
+    auto title=view.editing?L"Included · "+std::to_wstring(std::popcount(prefs.enabled))+L" of "+std::to_wstring(count)
+        :prefs.style==Art::Evolve?std::wstring(L"Preferred style"):L"Preferred style · "+settings::wide(styleName(prefs.style));
+    SetDlgItemTextW(dlg,114,title.c_str());
+    auto number=std::to_wstring(view.page+1)+L" / "+std::to_wstring(settings::pages);
+    SetDlgItemTextW(dlg,116,number.c_str());
+    SetDlgItemTextW(dlg,185,view.editing?L"Sequential and Shuffle share this list. Keep at least one style."
+        :L"A favorite pauses rotation. Choose Automatic to resume.");
+    ShowWindow(GetDlgItem(dlg,185),view.page==settings::pages-1?SW_SHOWNA:SW_HIDE);
+    SetDlgItemTextW(dlg,176,view.editing?L"Done":L"Edit rotation");
+    SendDlgItemMessageW(dlg,175,CB_SETCURSEL,prefs.shuffle?1:0,0);
+    ShowWindow(GetDlgItem(dlg,177),view.editing?SW_SHOWNA:SW_HIDE);
+    ShowWindow(GetDlgItem(dlg,150),view.editing?SW_HIDE:SW_SHOWNA);
+    CheckDlgButton(dlg,150,prefs.style==Art::Evolve?BST_CHECKED:BST_UNCHECKED);
+    for(int slot=0;slot<settings::pageSize;slot++) {
+        int i=view.page*settings::pageSize+slot;
+        auto button=GetDlgItem(dlg,151+slot),image=GetDlgItem(dlg,161+slot);
+        for(HWND child:{button,image}) ShowWindow(child,i<count?SW_SHOWNA:SW_HIDE);
+        if(i>=count) continue;
+        auto bit=1u<<i;
+        bool selected=view.editing?(prefs.enabled&bit)!=0:prefs.style==Art(i);
+        auto type=view.editing?BS_AUTOCHECKBOX:BS_AUTORADIOBUTTON;
+        SendMessageW(button,BM_SETSTYLE,type,TRUE);
+        SetWindowTextW(button,settings::wide(names[i]).c_str());
+        CheckDlgButton(dlg,151+slot,selected?BST_CHECKED:BST_UNCHECKED);
+        EnableWindow(button,!view.editing || prefs.enabled!=bit);
+        // An off-page favorite leaves no checked radio in this group.
+        auto style=GetWindowLongPtrW(button,GWL_STYLE);
+        SetWindowLongPtrW(button,GWL_STYLE,style|WS_TABSTOP);
+        InvalidateRect(image,nullptr,FALSE);
+    }
     SendDlgItemMessageW(dlg,170,CB_SETCURSEL,prefs.color,0);
     SendDlgItemMessageW(dlg,171,TBM_SETPOS,TRUE,prefs.chaos);
     SetDlgItemInt(dlg,172,prefs.chaos,FALSE);
@@ -42,6 +82,14 @@ inline void displayPreferences(HWND dlg,settings::View &view,Preferences prefs) 
 inline void changePreference(HWND dlg,settings::View &view,Setting setting,int n) {
     auto prefs=favorite();
     if(setting==Setting::Style) prefs.style=styleAt(n);
+    if(setting==Setting::Rotation) {
+        if(n<0) prefs.shuffle=SendDlgItemMessageW(dlg,175,CB_GETCURSEL,0,0)==1;
+        else {
+            auto enabled=n==0?allStyles:prefs.enabled^(1u<<(n-1));
+            if(!enabled || enabled==prefs.enabled) {displayPreferences(dlg,view,prefs);return;}
+            prefs.enabled=enabled;
+        }
+    }
     if(setting==Setting::Color) {
         if(n<0 || n>=paletteCount)return;
         prefs.color=n;
@@ -58,7 +106,7 @@ inline void changePreference(HWND dlg,settings::View &view,Setting setting,int n
         MessageBoxW(dlg,L"Could not save Glimlow preferences for this account.",L"Glimlow",MB_ICONERROR);
         return;
     }
-    if(view.playback) {
+    if(view.playback && view.playback->apply) {
         if(setting==Setting::Style) view.playback->playing=prefs.style;
         view.playback->apply(prefs,setting);
     }
@@ -93,22 +141,27 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
         SetWindowLongPtrW(dlg,DWLP_USER,reinterpret_cast<LONG_PTR>(view));
         view->playback=reinterpret_cast<settings::Playback*>(param);
         view->fonts(dlg);
-        for(int i=0;i<count;i++) SetDlgItemTextW(dlg,151+i,settings::wide(names[i]).c_str());
+        for(auto name:{L"Sequential",L"Shuffle"}) SendDlgItemMessageW(dlg,175,CB_ADDSTRING,0,(LPARAM)name);
+        for(auto name:{L"Off",L"Ambient",L"Visualizer"}) SendDlgItemMessageW(dlg,181,CB_ADDSTRING,0,(LPARAM)name);
         for(auto palette:palettes)
             SendDlgItemMessageW(dlg,170,CB_ADDSTRING,0,(LPARAM)settings::wide(palette.name).c_str());
         SendDlgItemMessageW(dlg,171,TBM_SETRANGE,FALSE,MAKELONG(0,100));
         SendDlgItemMessageW(dlg,171,TBM_SETLINESIZE,0,chaosStep);
         SendDlgItemMessageW(dlg,171,TBM_SETPAGESIZE,0,10);
-        displayPreferences(dlg,*view,favorite());
+        auto prefs=favorite();
+        view->page=prefs.style==Art::Evolve?0:int(prefs.style)/settings::pageSize;
+        displayPreferences(dlg,*view,prefs);
+        displayAudio(dlg,*view);
         refresh(dlg,*view);
         return TRUE;
     }
     if(!view) return FALSE;
     if(msg==WM_NCDESTROY) {SetWindowLongPtrW(dlg,DWLP_USER,0);delete view;return FALSE;}
+    if(msg==WM_TIMER && w==181) {displayAudio(dlg,*view);return TRUE;}
     if(msg==WM_PAINT) {settings::panel(dlg);return TRUE;}
     if(msg==WM_DRAWITEM) {
         auto &item=*reinterpret_cast<DRAWITEMSTRUCT*>(param);
-        if(item.CtlID>=161 && item.CtlID<=166) settings::poster(dlg,item);
+        if(item.CtlID>=161 && item.CtlID<=166) settings::poster(dlg,item,view->page);
         else settings::icon(item);
         return TRUE;
     }
@@ -138,7 +191,32 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
         SetFocus(GetDlgItem(dlg,id));
     }
     if(id>=150 && id<=156 && HIWORD(w)==BN_CLICKED) {
-        changePreference(dlg,*view,Setting::Style,id-150);
+        auto slot=id==150?0:view->page*settings::pageSize+id-150;
+        if(slot<=count && IsWindowEnabled(GetDlgItem(dlg,id)))
+            changePreference(dlg,*view,view->editing?Setting::Rotation:Setting::Style,slot);
+        return TRUE;
+    }
+    if((id==176 || id==178 || id==179) && HIWORD(w)==BN_CLICKED) {
+        auto prefs=favorite();
+        if(id==176) {
+            view->editing=!view->editing;
+            if(!view->editing && prefs.style!=Art::Evolve) view->page=int(prefs.style)/settings::pageSize;
+        } else view->page=(view->page+(id==179?1:-1)+settings::pages)%settings::pages;
+        displayPreferences(dlg,*view,prefs);
+        return TRUE;
+    }
+    if((id==175 && HIWORD(w)==CBN_SELCHANGE) || (id==177 && HIWORD(w)==BN_CLICKED)) {
+        changePreference(dlg,*view,Setting::Rotation,id==175?-1:0);
+        return TRUE;
+    }
+    if(id==181 && HIWORD(w)==CBN_SELCHANGE) {
+        int mode=int(SendDlgItemMessageW(dlg,181,CB_GETCURSEL,0,0));
+        if(view->playback && view->playback->apply && mode>=0 && mode<=int(AudioMode::Visualizer)) {
+            auto prefs=favorite();
+            prefs.audio=AudioMode(mode);
+            view->playback->apply(prefs,Setting::Audio);
+        }
+        displayAudio(dlg,*view);
         return TRUE;
     }
     if(id==170 && HIWORD(w)==CBN_SELCHANGE) {

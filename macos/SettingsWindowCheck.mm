@@ -1,22 +1,28 @@
 #import "SettingsWindow.h"
 #include <cassert>
+#include "system_audio.h"
 #import "PreferredStyle.h"
 
 // Link the actual settings window without starting an update or touching system settings.
 void checkForUpdates() { abort(); }
+static std::shared_ptr<sf::AudioFeed> feed;
+std::unique_ptr<sf::AudioStream> sf::captureOutput(std::shared_ptr<sf::AudioFeed> source) {
+    feed=source;
+    return std::make_unique<sf::AudioStream>();
+}
 
 static NSButton *button(NSView *view, NSString *title) {
     if (view.hidden) return nil;
-    if ([view isKindOfClass:NSButton.class] && [((NSButton *)view).title isEqual:title]) return (NSButton *)view;
+    if ([view isKindOfClass:NSButton.class] && ([((NSButton *)view).title isEqual:title] || [view.accessibilityLabel isEqual:title])) return (NSButton *)view;
     for (NSView *child in view.subviews)
         if (NSButton *match = button(child,title)) return match;
     return nil;
 }
 
-static NSControl *findControl(NSView *view,Class cls) {
-    if ([view isKindOfClass:cls]) return (NSControl*)view;
+static NSControl *findControl(NSView *view,Class cls,NSString *name=nil) {
+    if ([view isKindOfClass:cls] && (!name || [view.accessibilityLabel isEqual:name])) return (NSControl*)view;
     for (NSView *child in view.subviews)
-        if (NSControl *match=findControl(child,cls)) return match;
+        if (NSControl *match=findControl(child,cls,name)) return match;
     return nil;
 }
 
@@ -29,29 +35,94 @@ static NSRect bounds(NSView *body, NSString *title) {
     return frame;
 }
 
+static void capture(NSView *body,NSString *name) {
+    if(!getenv("GLIMLOW_CAPTURE_SETTINGS"))return;
+    [body layoutSubtreeIfNeeded];
+    NSBitmapImageRep *rep=[body bitmapImageRepForCachingDisplayInRect:body.bounds];
+    [body cacheDisplayInRect:body.bounds toBitmapImageRep:rep];
+    [body.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        [NSGraphicsContext saveGraphicsState];
+        NSGraphicsContext.currentContext=[NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+        [NSColor.windowBackgroundColor setFill];
+        NSRectFillUsingOperation(NSMakeRect(0,0,rep.pixelsWide,rep.pixelsHigh),NSCompositingOperationDestinationOver);
+        [NSGraphicsContext restoreGraphicsState];
+    }];
+    NSData *png=[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+    assert([png writeToFile:[name stringByAppendingPathExtension:@"png"] atomically:YES]);
+}
+static void selectItem(NSPopUpButton *menu,NSString *title) {
+    assert(menu.enabled && [menu itemWithTitle:title]);
+    [menu selectItemWithTitle:title];
+    [menu sendAction:menu.action to:menu.target];
+}
+
 int main() {
     @autoreleasepool {
         [NSApplication sharedApplication];
+        NSString *root=[@(__FILE__).stringByDeletingLastPathComponent stringByDeletingLastPathComponent];
+        NSImage *icon=[[NSImage alloc] initWithContentsOfFile:[root stringByAppendingPathComponent:@"docs/icon.png"]];
+        if(icon) NSApp.applicationIconImage=icon;
         NSString *folder=[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
         NSString *path=[folder stringByAppendingPathComponent:@"preferred-style"];
         GLSettingsController *controller = [[GLSettingsController alloc] initWithStyleFile:path];
         __block sf::Art playing=sf::Art::Evolve;
-        controller.playStyle=^(sf::Preferences p,sf::Setting setting){if(setting==sf::Setting::Style)playing=p.style;};
+        __block int changes=0;
+        __block sf::Setting last=sf::Setting::Style;
+        GLStyleAction callback=^(sf::Preferences p,sf::Setting setting){
+            changes++;
+            last=setting;
+            if(setting==sf::Setting::Style) playing=p.style;
+            if(setting==sf::Setting::Audio) sf::systemAudio.select(p.audio);
+            else assert(p.audio==sf::AudioMode::Off);
+        };
         NSWindow *window = controller.window;
         NSView *body = window.contentView;
+        auto audio=(NSPopUpButton*)findControl(body,NSPopUpButton.class,@"System audio");
+        auto order=(NSPopUpButton*)findControl(body,NSPopUpButton.class,@"Automatic order");
+        assert(audio && !audio.enabled && audio.numberOfItems==3);
+        controller.playStyle=callback;
+        [controller prepareToShow];
+        assert(audio.enabled && audio.indexOfSelectedItem==0 && order.numberOfItems==2 && order.indexOfSelectedItem==0);
+        assert(!changes && !feed && ![NSFileManager.defaultManager fileExistsAtPath:path]);
         assert(window.styleMask & NSWindowStyleMaskClosable);
         NSLog(@"Settings frame %@",NSStringFromRect(window.frame));
         assert(window.frame.size.width <= 500 && window.frame.size.height <= 680);
         assert(button(body,@"Automatic").state==NSControlStateValueOn);
         for(int i=0;i<sf::count;i++) {
+            if(i && i%6==0) [button(body,@"Next styles") performClick:nil];
+            [body layoutSubtreeIfNeeded];
             NSButton *tile=button(body,@(sf::names[i].data()));
             assert(tile && tile.image && tile.accessibilityLabel.length);
             [tile performClick:nil];
             assert(tile.state==NSControlStateValueOn && gl::favorite(path).style==sf::Art(i) && playing==sf::Art(i));
             assert(button(body,@"Automatic").state==NSControlStateValueOff);
         }
+        [controller prepareToShow];
+        assert(button(body,@"Chime").state==NSControlStateValueOn && !button(body,@"Silk"));
+        capture(body,@"LastPage");
+        selectItem(order,@"Shuffle");
+        assert(last==sf::Setting::Rotation && gl::favorite(path).shuffle && playing==sf::Art::Chime);
+        [button(body,@"Edit rotation") performClick:nil];
+        [button(body,@"Next styles") performClick:nil];
+        for(int i=0;i<sf::count-1;i++) {
+            if(i && i%6==0) [button(body,@"Next styles") performClick:nil];
+            NSButton *tile=button(body,@(sf::names[i].data()));
+            assert(tile && tile.state==NSControlStateValueOn);
+            [tile performClick:nil];
+            assert(last==sf::Setting::Rotation && gl::favorite(path).enabled==(sf::allStyles<< (i+1) & sf::allStyles));
+        }
+        assert(!button(body,@"Chime").enabled && gl::favorite(path).style==sf::Art::Chime);
+        [button(body,@"Include all") performClick:nil];
+        assert(gl::favorite(path).enabled==sf::allStyles && gl::favorite(path).shuffle);
+        [button(body,@"Chime") performClick:nil];
+        [button(body,@"Previous styles") performClick:nil];
+        capture(body,@"Rotation");
+        [button(body,@"Done") performClick:nil];
+        assert(button(body,@"Chime").state==NSControlStateValueOn);
+        assert(playing==sf::Art::Chime && gl::favorite(path).enabled==(sf::allStyles^(1u<<int(sf::Art::Chime))));
+        [button(body,@"Next styles") performClick:nil];
         [button(body,@"Prism") performClick:nil];
-        NSPopUpButton *palette=(NSPopUpButton*)findControl(body,NSPopUpButton.class);
+        NSPopUpButton *palette=(NSPopUpButton*)findControl(body,NSPopUpButton.class,@"Color Preferences");
         NSSlider *chaos=(NSSlider*)findControl(body,NSSlider.class);
         assert(palette.numberOfItems==sf::paletteCount && chaos.integerValue==50);
         [palette selectItemWithTitle:@"Teal"];
@@ -63,8 +134,25 @@ int main() {
         [chaos sendAction:chaos.action to:chaos.target];
         auto saved=gl::favorite(path);
         assert(saved.style==sf::Art::Prism && saved.chaos==75 && chaos.integerValue==75 && saved.color==5);
+        selectItem(order,@"Sequential");
+        assert(!gl::favorite(path).shuffle && gl::favorite(path).enabled==saved.enabled);
+        selectItem(order,@"Shuffle");
+        assert(gl::favorite(path)==saved);
+        selectItem(audio,@"Ambient");
+        assert(last==sf::Setting::Audio && sf::systemAudio.starting() && gl::favorite(path)==saved);
+        feed->state=sf::AudioState::Unavailable;
+        [controller prepareToShow];
+        assert(sf::systemAudio.failed() && audio.indexOfSelectedItem==1);
+        capture(body,@"AudioDenied");
+        selectItem(audio,@"Visualizer");
+        assert(last==sf::Setting::Audio && sf::systemAudio.selected()==sf::AudioMode::Visualizer && gl::favorite(path)==saved);
         GLSettingsController *other=[[GLSettingsController alloc] initWithStyleFile:path];
         assert(button(other.window.contentView,@"Prism").state==NSControlStateValueOn);
+        other.playStyle=callback;
+        [other prepareToShow];
+        assert([(NSPopUpButton*)findControl(other.window.contentView,NSPopUpButton.class,@"System audio") indexOfSelectedItem]==2);
+        selectItem(audio,@"Off");
+        assert(sf::systemAudio.selected()==sf::AudioMode::Off && gl::favorite(path)==saved);
         assert(!window.defaultButtonCell);
         for (NSString *appearance in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]) {
             window.appearance = [NSAppearance appearanceNamed:appearance];
@@ -73,12 +161,7 @@ int main() {
             [body layoutSubtreeIfNeeded];
             NSRect first=bounds(body,@"Silk"),second=bounds(body,@"Bloom");
             assert(NSMinY(first)>NSMaxY(second) && NSMinY(second)>NSMaxY(bounds(body,@"Activate Glimlow")));
-            if(getenv("GLIMLOW_CAPTURE_SETTINGS")){
-                NSBitmapImageRep *rep=[body bitmapImageRepForCachingDisplayInRect:body.bounds];
-                [body cacheDisplayInRect:body.bounds toBitmapImageRep:rep];
-                NSData *png=[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
-                assert([png writeToFile:[appearance stringByAppendingPathExtension:@"png"] atomically:YES]);
-            }
+            capture(body,appearance);
             NSRect update = bounds(body,@"Check for Updates…");
             NSRect activate = bounds(body,@"Activate Glimlow");
             NSRect timer = bounds(body,@"Configure Timer…");
@@ -98,7 +181,8 @@ int main() {
         }
         [button(body,@"Automatic") performClick:nil];
         assert(gl::favorite(path).style==sf::Art::Evolve && playing==sf::Art::Evolve);
+        assert(gl::favorite(path).enabled==saved.enabled && gl::favorite(path).shuffle);
         assert([NSFileManager.defaultManager removeItemAtPath:folder error:nil]);
-        puts("PASS: style gallery, compact settings, aligned controls, light and dark, saved and missing choices");
+        puts("PASS: paged gallery, rotation, session audio, compact settings, light and dark, saved and missing choices");
     }
 }

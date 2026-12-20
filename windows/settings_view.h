@@ -34,12 +34,15 @@ inline std::wstring wide(std::string_view text) {
     return {text.begin(),text.end()};
 }
 
-inline void poster(HWND dlg,const DRAWITEMSTRUCT &item) {
+constexpr int pageSize=6, pages=(count+pageSize-1)/pageSize;
+inline void poster(HWND dlg,const DRAWITEMSTRUCT &item,int page) {
     using namespace gallery;
-    int i=int(item.CtlID)-161;
+    int slot=int(item.CtlID)-161;
+    int i=page*pageSize+slot;
+    if(i>=count) return;
     const int w=item.rcItem.right,h=item.rcItem.bottom;
     auto dc=item.hDC;
-    bool selected=IsDlgButtonChecked(dlg,151+i)==BST_CHECKED;
+    bool selected=IsDlgButtonChecked(dlg,151+slot)==BST_CHECKED;
     FillRect(dc,&item.rcItem,GetSysColorBrush(selected?COLOR_HIGHLIGHT:COLOR_WINDOW));
     std::vector<unsigned char> bgr(rgb[i],rgb[i]+sizeof rgb[i]);
     for(size_t j=0;j<bgr.size();j+=3) std::swap(bgr[j],bgr[j+2]);
@@ -56,7 +59,8 @@ inline void poster(HWND dlg,const DRAWITEMSTRUCT &item) {
 struct View {
     Playback *playback=nullptr;
     HFONT title=nullptr,heading=nullptr;
-    bool restore=false;
+    bool restore=false,editing=false;
+    int page=0;
     ~View(){DeleteObject(title);DeleteObject(heading);}
     void fonts(HWND dlg) {
         LOGFONTW base{};
@@ -64,7 +68,7 @@ struct View {
         base.lfWeight=FW_SEMIBOLD;
         auto old=heading;
         heading=CreateFontIndirectW(&base);
-        for(int id:{113,114,117,118,121,124,131,141}) SendDlgItemMessageW(dlg,id,WM_SETFONT,(WPARAM)heading,TRUE);
+        for(int id:{113,114,117,118,121,124,131,141,180}) SendDlgItemMessageW(dlg,id,WM_SETFONT,(WPARAM)heading,TRUE);
         DeleteObject(old);
         old=title;
         base.lfHeight=MulDiv(base.lfHeight,5,3);
@@ -92,7 +96,7 @@ inline bool highContrast() {
 inline void panel(HWND dlg) {
     PAINTSTRUCT ps{};
     HDC dc=BeginPaint(dlg,&ps);
-    RECT box{13,232,263,340};
+    RECT box{13,264,263,372};
     MapDialogRect(dlg,&box);
     int radius=(box.bottom-box.top)/8;
     auto edge=CreatePen(PS_SOLID,1,highContrast()?GetSysColor(COLOR_WINDOWTEXT):RGB(220,220,224));
@@ -102,7 +106,7 @@ inline void panel(HWND dlg) {
     RECT galleryBox{13,59,263,176};
     MapDialogRect(dlg,&galleryBox);
     RoundRect(dc,galleryBox.left,galleryBox.top,galleryBox.right,galleryBox.bottom,radius,radius);
-    for(int y:{268,304}){
+    for(int y:{300,336}){
         RECT line{48,y,254,y};
         MapDialogRect(dlg,&line);
         MoveToEx(dc,line.left,line.top,nullptr);LineTo(dc,line.right,line.top);
@@ -138,9 +142,9 @@ inline void icon(const DRAWITEMSTRUCT &item) {
 }
 inline INT_PTR label(HDC dc,HWND control) {
     const int id=GetDlgCtrlID(control);
-    bool row=(id>=120 && id<=166) || id==116;
+    bool row=(id>=120 && id<=166) || id==184 || id==185;
     SetBkMode(dc,TRANSPARENT);
-    bool detail=id==115 || id==116 || id==112 || id==122 || id==132 || id==142;
+    bool detail=id==115 || id==116 || id==182 || id==183 || id==185 || id==112 || id==122 || id==132 || id==142;
     SetTextColor(dc,detail && !highContrast()?RGB(95,95,99):GetSysColor(row?COLOR_WINDOWTEXT:COLOR_BTNTEXT));
     return (INT_PTR)GetSysColorBrush(row?COLOR_WINDOW:COLOR_BTNFACE);
 }

@@ -3,6 +3,12 @@
 #include "settings.h"
 #include <cassert>
 
+static std::shared_ptr<sf::AudioFeed> feed;
+std::unique_ptr<sf::AudioStream> sf::captureOutput(std::shared_ptr<sf::AudioFeed> source){
+    feed=source;
+    return std::make_unique<sf::AudioStream>();
+}
+
 static RECT bounds(HWND window,int id) {
     HWND child=GetDlgItem(window,id);
     RECT r{},area{};
@@ -62,7 +68,13 @@ int main() {
     assert(RegOverridePredefKey(HKEY_CURRENT_USER,root)==ERROR_SUCCESS);
     sf::initSettings();
     int applied=0;
-    Playback playback{sf::Art::Evolve,[&](sf::Preferences,sf::Setting){++applied;}};
+    sf::Setting last=sf::Setting::Style;
+    Playback playback{sf::Art::Evolve,[&](sf::Preferences p,sf::Setting setting){
+        last=setting;
+        ++applied;
+        if(setting==sf::Setting::Audio) sf::systemAudio.select(p.audio);
+        else assert(p.audio==sf::AudioMode::Off);
+    }};
     HWND dlg=CreateDialogParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(201),nullptr,sf::configure,(LPARAM)&playback);
     assert(dlg);
     ShowWindow(dlg,SW_SHOW);
@@ -74,12 +86,74 @@ int main() {
     assert(update.bottom<activate.top && activate.bottom<timer.top && timer.bottom<choose.top);
     assert(activate.left==timer.left && timer.left==choose.left && !view->restore);
     assert(!IsWindowVisible(GetDlgItem(dlg,124)));
-    assert(IsDlgButtonChecked(dlg,150)==BST_CHECKED && applied==0);
-    for(int i=1;i<=sf::count;i++) {
-        bounds(dlg,150+i);
-        SendMessageW(dlg,WM_COMMAND,MAKEWPARAM(160+i,STN_CLICKED),0);
-        assert(IsDlgButtonChecked(dlg,150+i)==BST_CHECKED && sf::favorite().style==sf::styleAt(i));
+    assert(IsDlgButtonChecked(dlg,150)==BST_CHECKED && applied==0 && !feed);
+    assert(sf::value(sf::prefsKey,L"Playback").empty());
+    assert(SendDlgItemMessageW(dlg,175,CB_GETCURSEL,0,0)==0);
+    assert(SendDlgItemMessageW(dlg,181,CB_GETCURSEL,0,0)==0 && IsWindowEnabled(GetDlgItem(dlg,181)));
+    for(int id:{114,115,116,176,178,179,180,183,184}) bounds(dlg,id);
+    auto select=[&](int id,int index){
+        SendDlgItemMessageW(dlg,id,CB_SETCURSEL,index,0);
+        SendMessageW(dlg,WM_COMMAND,MAKEWPARAM(id,CBN_SELCHANGE),0);
+    };
+    auto click=[&](int id){SendDlgItemMessageW(dlg,id,BM_CLICK,0,0);};
+    for(int i=0;i<sf::count;i++) {
+        int slot=i%pageSize;
+        if(i && !slot) click(179);
+        bounds(dlg,151+slot);
+        wchar_t title[64]{};
+        GetDlgItemTextW(dlg,151+slot,title,64);
+        assert(title==wide(sf::names[i]));
+        SendMessageW(dlg,WM_COMMAND,MAKEWPARAM(161+slot,STN_CLICKED),0);
+        assert(IsDlgButtonChecked(dlg,151+slot)==BST_CHECKED && sf::favorite().style==sf::Art(i));
     }
+    assert(!IsWindowVisible(GetDlgItem(dlg,154)) && playback.playing==sf::Art::Chime);
+    bounds(dlg,185);
+    select(175,1);
+    assert(last==sf::Setting::Rotation && sf::favorite().shuffle);
+    click(176);
+    assert(view->editing && !IsWindowVisible(GetDlgItem(dlg,150)));
+    bounds(dlg,177);
+    for(int i=0;i<sf::count-1;i++) {
+        int slot=i%pageSize;
+        if(!slot) click(179);
+        assert(IsDlgButtonChecked(dlg,151+slot)==BST_CHECKED);
+        click(151+slot);
+        assert(last==sf::Setting::Rotation && sf::favorite().enabled==(sf::allStyles<<(i+1)&sf::allStyles));
+    }
+    assert(!IsWindowEnabled(GetDlgItem(dlg,153)));
+    click(177);
+    assert(sf::favorite().enabled==sf::allStyles && sf::favorite().shuffle);
+    click(153);
+    click(178);
+    click(176);
+    assert(!view->editing && view->page==2 && IsDlgButtonChecked(dlg,153)==BST_CHECKED);
+    auto before=sf::favorite();
+    select(175,0);
+    assert(!sf::favorite().shuffle && sf::favorite().enabled==before.enabled);
+    select(175,1);
+    assert(sf::favorite()==before);
+    assert(before.style==sf::Art::Chime && playback.playing==before.style && before.enabled==(sf::allStyles^(1u<<int(before.style))));
+    select(181,1);
+    assert(last==sf::Setting::Audio && sf::systemAudio.starting() && sf::favorite()==before);
+    feed->state=sf::AudioState::Unavailable;
+    SendMessageW(dlg,WM_TIMER,181,0);
+    bounds(dlg,182);
+    wchar_t status[64]{};
+    GetDlgItemTextW(dlg,182,status,64);
+    assert(!wcscmp(status,L"Denied or unavailable"));
+    select(181,2);
+    assert(sf::systemAudio.selected()==sf::AudioMode::Visualizer && sf::favorite()==before);
+    HWND other=CreateDialogParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(201),nullptr,sf::configure,(LPARAM)&playback);
+    assert(other && IsDlgButtonChecked(other,153)==BST_CHECKED);
+    assert(SendDlgItemMessageW(other,181,CB_GETCURSEL,0,0)==2);
+    DestroyWindow(other);
+    HWND standalone=CreateDialogW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(201),nullptr,sf::configure);
+    assert(standalone && !IsWindowEnabled(GetDlgItem(standalone,181)));
+    assert(SendDlgItemMessageW(standalone,181,CB_GETCURSEL,0,0)==0);
+    DestroyWindow(standalone);
+    select(181,0);
+    assert(sf::systemAudio.selected()==sf::AudioMode::Off && sf::favorite()==before);
+    click(179);
     SendDlgItemMessageW(dlg,150,BM_CLICK,0,0);
     assert(sf::favorite().style==sf::Art::Evolve);
     SendDlgItemMessageW(dlg,152,BM_CLICK,0,0);
@@ -92,6 +166,7 @@ int main() {
     SendDlgItemMessageW(dlg,171,TBM_SETPOS,TRUE,73);
     SendMessageW(dlg,WM_HSCROLL,0,(LPARAM)GetDlgItem(dlg,171));
     auto prefs=sf::favorite();
+    assert(prefs.shuffle && prefs.enabled==before.enabled);
     assert(prefs.style==sf::Art::Prism && prefs.color==5 && prefs.chaos==75 && applied>=10);
     capture(dlg,"windows-activate.bmp");
     view->display(dlg,L"Glimlow",true,L"5 minutes",L"Ribbons",true);

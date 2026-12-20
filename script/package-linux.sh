@@ -21,6 +21,7 @@ Release: 1
 Summary: Evolving mathematical artwork and screen saver
 License: MIT
 Requires: gtk4 >= 4.8
+Requires: pulseaudio-libs
 %description
 Glimlow native desktop application and screen saver.
 %install
@@ -44,7 +45,7 @@ Section: graphics
 Priority: optional
 Architecture: $deb
 Maintainer: Emmett Shaughnessy <RealEmmettS@users.noreply.github.com>
-Depends: libgtk-4-1 (>= 4.8), libepoxy0, libcurl4 (>= 7.85), libx11-6, libxss1, libwayland-client0, libstdc++6, libgl1
+Depends: libgtk-4-1 (>= 4.8), libepoxy0, libcurl4 (>= 7.85), libx11-6, libxss1, libwayland-client0, libstdc++6, libgl1, libpulse0
 Description: Evolving mathematical artwork and screen saver
 END
 dpkg-deb --root-owner-group --build "$root" "$out.deb"

@@ -16,7 +16,7 @@ jobs:
       - name: Native build prerequisites
         run: |
           apt-get update -qq
-          apt-get install --no-install-recommends -y -qq build-essential cmake python3 pkg-config libgtk-4-dev libcurl4-openssl-dev libepoxy-dev libxss-dev wayland-protocols libwayland-dev libgl1-mesa-dri libgl1 libegl1 xvfb xauth dbus-x11 weston squashfs-tools curl ca-certificates pulseaudio pulseaudio-utils
+          apt-get install --no-install-recommends -y -qq build-essential cmake python3 pkg-config libgtk-4-dev libcurl4-openssl-dev libepoxy-dev libxss-dev wayland-protocols libwayland-dev libgl1-mesa-dri libgl1 libegl1 xvfb xauth dbus-x11 weston squashfs-tools curl ca-certificates libpulse-dev pulseaudio pulseaudio-utils
       - run: |
           cmake -S . -B build-linux -DCMAKE_BUILD_TYPE=Release
           cmake --build build-linux --parallel 3
@@ -68,7 +68,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - run: |
-          dnf -y -q install gcc-c++ cmake python3 pkgconf-pkg-config gtk4-devel libcurl-devel libepoxy-devel libXScrnSaver-devel wayland-devel wayland-protocols-devel rpm-build
+          dnf -y -q install gcc-c++ cmake python3 pkgconf-pkg-config gtk4-devel libcurl-devel libepoxy-devel libXScrnSaver-devel wayland-devel wayland-protocols-devel rpm-build pulseaudio-libs-devel
           cmake -S . -B build-linux -DCMAKE_BUILD_TYPE=Release
           cmake --build build-linux --parallel 3
           ctest --test-dir build-linux --output-on-failure

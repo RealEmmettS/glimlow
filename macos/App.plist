@@ -22,6 +22,8 @@
 	<string>13.0</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Glimlow uses System Events only when you choose to change your screen saver.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Glimlow uses system sound to animate the artwork when you select Ambient or Visualizer. It never saves audio.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSPrincipalClass</key>

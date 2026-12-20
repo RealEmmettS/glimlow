@@ -22,7 +22,7 @@ function help(os, format, version) {
     : 'Run the MSI on Windows 10 or 11 x64, then select Glimlow in Screen Saver Settings.';
   const settings = 'Press C for Settings. Choose Activate Glimlow unless it already shows Selected. Configure Timer changes the start delay. Restore Previous Saver switches back. If there’s no saved choice, use Choose Saver.';
   if (os === 'windows') return format === 'exe'
-    ? 'Run the portable app on Windows 10 or 11 x64. Automatic playback requires the MSI installer.'
+    ? 'Run the portable app on Windows 10 or 11 x64. To use Glimlow as the system screensaver, install the MSI.'
     : 'Run the MSI as administrator on Windows 10 (1703 or newer) or Windows 11 x64 with Direct3D 11. Open Glimlow from Start. ' + settings;
   if (os === 'mac') return 'Run the universal PKG on macOS 13 or later with Metal. Open Glimlow in Applications. ' + settings + ' Allow System Events if prompted. On macOS 26 or later, find Start Screen Saver under Wallpaper → Screen Saver. On older versions, use Lock Screen for timing.';
   return (format === 'AppImage' ? 'Mark the AppImage as executable in Properties, then open it. Keep it in a stable location for automatic startup.'

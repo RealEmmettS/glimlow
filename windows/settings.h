@@ -157,7 +157,10 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
     }
     if(!view) return FALSE;
     if(msg==WM_NCDESTROY) {SetWindowLongPtrW(dlg,DWLP_USER,0);delete view;return FALSE;}
-    if(msg==WM_TIMER && w==181) {displayAudio(dlg,*view);return TRUE;}
+    if(msg==WM_TIMER && w==181) {
+        if(!SendDlgItemMessageW(dlg,181,CB_GETDROPPEDSTATE,0,0)) displayAudio(dlg,*view);
+        return TRUE;
+    }
     if(msg==WM_PAINT) {settings::panel(dlg);return TRUE;}
     if(msg==WM_DRAWITEM) {
         auto &item=*reinterpret_cast<DRAWITEMSTRUCT*>(param);
@@ -209,8 +212,18 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
         changePreference(dlg,*view,Setting::Rotation,id==175?-1:0);
         return TRUE;
     }
-    if(id==181 && HIWORD(w)==CBN_SELCHANGE) {
+    if(id==181) {
+        auto event=HIWORD(w);
+        if(event==CBN_SELENDCANCEL || event==CBN_CLOSEUP) {
+            displayAudio(dlg,*view);
+            return TRUE;
+        }
+        // Arrows only highlight an item while the list is open. A closed
+        // combo commits arrows immediately and may repeat an accepted change.
+        if(event==CBN_SELCHANGE && SendDlgItemMessageW(dlg,181,CB_GETDROPPEDSTATE,0,0)) return TRUE;
+        if(event!=CBN_SELENDOK && event!=CBN_SELCHANGE) return FALSE;
         int mode=int(SendDlgItemMessageW(dlg,181,CB_GETCURSEL,0,0));
+        if(event==CBN_SELCHANGE && mode==int(systemAudio.selected())) return TRUE;
         if(view->playback && view->playback->apply && mode>=0 && mode<=int(AudioMode::Visualizer)) {
             auto prefs=favorite();
             prefs.audio=AudioMode(mode);

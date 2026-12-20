@@ -133,7 +133,24 @@ int main() {
     select(175,1);
     assert(sf::favorite()==before);
     assert(before.style==sf::Art::Chime && playback.playing==before.style && before.enabled==(sf::allStyles^(1u<<int(before.style))));
-    select(181,1);
+    HWND audio=GetDlgItem(dlg,181);
+    SetFocus(audio);
+    int prior=applied;
+    auto highlightAmbient=[&]{
+        SendMessageW(audio,CB_SHOWDROPDOWN,TRUE,0);
+        assert(SendMessageW(audio,CB_GETDROPPEDSTATE,0,0));
+        SendMessageW(audio,WM_KEYDOWN,VK_DOWN,1);
+        SendMessageW(dlg,WM_TIMER,181,0);
+        assert(SendMessageW(audio,CB_GETCURSEL,0,0)==1);
+        assert(applied==prior && !feed && sf::systemAudio.selected()==sf::AudioMode::Off);
+    };
+    highlightAmbient();
+    SendMessageW(audio,WM_KEYDOWN,VK_ESCAPE,1);
+    assert(!SendMessageW(audio,CB_GETDROPPEDSTATE,0,0) && SendMessageW(audio,CB_GETCURSEL,0,0)==0);
+    assert(applied==prior && !feed && sf::favorite()==before);
+    highlightAmbient();
+    SendMessageW(audio,WM_KEYDOWN,VK_RETURN,1);
+    assert(!SendMessageW(audio,CB_GETDROPPEDSTATE,0,0) && applied==prior+1);
     assert(last==sf::Setting::Audio && sf::systemAudio.starting() && sf::favorite()==before);
     feed->state=sf::AudioState::Unavailable;
     SendMessageW(dlg,WM_TIMER,181,0);
@@ -141,7 +158,7 @@ int main() {
     wchar_t status[64]{};
     GetDlgItemTextW(dlg,182,status,64);
     assert(!wcscmp(status,L"Denied or unavailable"));
-    select(181,2);
+    SendMessageW(audio,WM_KEYDOWN,VK_DOWN,1);
     assert(sf::systemAudio.selected()==sf::AudioMode::Visualizer && sf::favorite()==before);
     HWND other=CreateDialogParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(201),nullptr,sf::configure,(LPARAM)&playback);
     assert(other && IsDlgButtonChecked(other,153)==BST_CHECKED);

@@ -105,7 +105,7 @@ void download(Result *r){
     if(r->offer.url.empty()) {
         gtk_widget_set_sensitive(r->button,FALSE);
         gtk_button_set_label(GTK_BUTTON(r->button),"Checking…");
-    } else r->progress.show(r->owner,r->button);
+    } else r->progress.show(r->button);
     std::thread([r]{
         try {
             if(r->offer.url.empty()){

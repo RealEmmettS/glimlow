@@ -91,7 +91,7 @@ script/package-linux.sh          # Debian and portable AppImage
 # On a separate Fedora build use script/package-linux.sh --rpm
 ```
 
-With a display available, run `(cd build-linux && ./SettingsWindowCheck)`. It drives GTK with in-memory settings and captures the inactive, active and timer states. CI runs the test after package installation on both architectures and retains the x64 PNGs for review.
+With a display available, run `(cd build-linux && ./SettingsWindowCheck)`. It drives GTK with in-memory settings and captures the inactive, active, timer and download states. Compare the full window with `linux-short.png` at 480 pixels tall. The lower settings should scroll into view without moving the download bar or Cancel. CI runs the test after package installation on both architectures and retains the x64 PNGs for review.
 
 GTK presents the GL scene through X11 or Wayland. Automatic playback creates a per-user XDG autostart file and starts the watcher immediately. It uses ext-idle-notify, Mutter idle information or XScreenSaver. Removing the entry stops the watcher. Some compositors reserve idle handling or fullscreen placement. Use the desktop's own idle configuration with `glimlow --saver` in that case. XScreenSaver can embed `glimlow --root` in its own GLX window. Glimlow never replaces the session locker.
 

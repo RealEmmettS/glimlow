@@ -33,7 +33,9 @@ Run the PKG to install the app and screen saver. Press **C** or **⌘,** to open
 
 Open the DEB with your Debian or Ubuntu package manager, or the RPM with Fedora Software. For AppImage, make it executable, keep it in a stable location and launch it. On systems without FUSE, use the AppImage's `--appimage-extract-and-run` option.
 
-In Settings, choose **Configure Timer**, enter the idle time in minutes, click **Done**, then choose **Activate Glimlow**. This starts a monitor for your desktop session and adds it to your account’s autostart entries. Once playback is **Active**, choose **Configure Timer** and **Save Timer** to change the interval. **Disable Autostart** stops the monitor and removes the entry. Glimlow leaves your existing desktop saver and screen lock in place.
+On smaller Linux displays, scroll through Settings to reach the Screen Saver section. Download progress and **Cancel** stay visible at the top.
+
+Choose **Configure Timer**, enter the idle time in minutes, click **Done**, then choose **Activate Glimlow**. This starts a monitor for your desktop session and adds it to your account’s autostart entries. Once playback is **Active**, choose **Configure Timer** and **Save Timer** to change the interval. **Disable Autostart** stops the monitor and removes the entry. Glimlow leaves your existing desktop saver and screen lock in place.
 
 Automatic playback works with XScreenSaver idle reporting on X11, Wayland idle notifications or GNOME Mutter's idle monitor. For XScreenSaver itself, use `glimlow --root` as a custom program. Other desktop idle tools can launch `glimlow --saver`. Desktop policy controls locking, idle events and fullscreen placement.
 

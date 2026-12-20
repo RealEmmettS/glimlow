@@ -5,7 +5,7 @@
 // An inline row leaves system audio controls accessible during a download.
 struct UpdateProgress {
     sf::update::Transfer transfer;
-    GtkWidget *row=nullptr,*bar=nullptr,*status=nullptr,*cancel=nullptr;
+    GtkWidget *row=nullptr,*bar=nullptr,*status=nullptr,*cancel=nullptr,*check=nullptr;
     guint timer=0;
     void refresh() {
         auto p=transfer.progress();
@@ -14,15 +14,15 @@ struct UpdateProgress {
         gtk_label_set_text(GTK_LABEL(status),text.c_str());
         gtk_accessible_update_property(GTK_ACCESSIBLE(bar),GTK_ACCESSIBLE_PROPERTY_VALUE_TEXT,text.c_str(),-1);
     }
-    void show(GtkWindow *owner,GtkWidget *button) {
+    void show(GtkWidget *button) {
+        check=button;
         gtk_widget_set_sensitive(button,FALSE);
-        gtk_button_set_label(GTK_BUTTON(button),"Downloading…");
-        auto root=GTK_BOX(gtk_window_get_child(owner));
+        gtk_widget_set_visible(button,FALSE);
+        auto header=GTK_BOX(gtk_widget_get_parent(button));
         row=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,12);
         g_object_ref_sink(row);
-        gtk_widget_set_margin_top(row,6);
-        gtk_widget_set_margin_bottom(row,6);
-        auto details=gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
+        gtk_widget_set_valign(row,GTK_ALIGN_CENTER);
+        auto details=gtk_box_new(GTK_ORIENTATION_VERTICAL,8);
         gtk_widget_set_valign(details,GTK_ALIGN_CENTER);
         status=gtk_label_new(nullptr);
         gtk_label_set_xalign(GTK_LABEL(status),0);
@@ -39,7 +39,7 @@ struct UpdateProgress {
             gtk_button_set_label(button,"Cancelling…");
         }),this);
         gtk_box_append(GTK_BOX(row),details);gtk_box_append(GTK_BOX(row),cancel);
-        gtk_box_insert_child_after(root,row,gtk_widget_get_first_child(GTK_WIDGET(root)));
+        gtk_box_append(header,row);
         refresh();
         timer=g_timeout_add(60,[](gpointer data)->gboolean{
             auto p=static_cast<UpdateProgress*>(data);
@@ -52,7 +52,10 @@ struct UpdateProgress {
     void close() {
         if(!row) return;
         g_source_remove(timer);
-        if(auto parent=gtk_widget_get_parent(row)) gtk_box_remove(GTK_BOX(parent),row);
+        if(auto parent=gtk_widget_get_parent(row)) {
+            gtk_widget_set_visible(check,TRUE);
+            gtk_box_remove(GTK_BOX(parent),row);
+        }
         g_object_unref(row);
         row=nullptr;
     }

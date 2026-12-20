@@ -16,11 +16,12 @@ jobs:
       - name: Native build prerequisites
         run: |
           apt-get update -qq
-          apt-get install --no-install-recommends -y -qq build-essential cmake python3 pkg-config libgtk-4-dev libcurl4-openssl-dev libepoxy-dev libxss-dev wayland-protocols libwayland-dev libgl1-mesa-dri libgl1 libegl1 xvfb xauth dbus-x11 weston squashfs-tools curl ca-certificates
+          apt-get install --no-install-recommends -y -qq build-essential cmake python3 pkg-config libgtk-4-dev libcurl4-openssl-dev libepoxy-dev libxss-dev wayland-protocols libwayland-dev libgl1-mesa-dri libgl1 libegl1 xvfb xauth dbus-x11 weston squashfs-tools curl ca-certificates pulseaudio pulseaudio-utils
       - run: |
           cmake -S . -B build-linux -DCMAKE_BUILD_TYPE=Release
           cmake --build build-linux --parallel 3
           ctest --test-dir build-linux --output-on-failure
+          bash linux/check-audio.sh
           script/package-linux.sh
       - shell: bash
         run: |

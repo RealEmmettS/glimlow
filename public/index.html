@@ -122,8 +122,8 @@
     <div class="panel room">
       <div class="world" aria-hidden="true">
         <img class="layer studio" aria-hidden="true" alt="" src="assets/layers/studio-1600.webp" srcset="assets/layers/studio-1600.webp 1600w, assets/layers/studio-3840.webp 3840w" sizes="(max-aspect-ratio: 4/5) 155vw, (max-aspect-ratio: 16/9) 180vh, 104vw" fetchpriority="low">
-        <video class="monitor left" muted playsinline loop preload="none" poster="assets/silk.webp" data-clip="silk"></video>
-        <video class="monitor right" muted playsinline loop preload="none" poster="assets/prism.webp" data-clip="prism"></video>
+        <video class="monitor left" muted playsinline loop preload="none" poster="assets/nebula.webp" data-clip="nebula"></video>
+        <video class="monitor right" muted playsinline loop preload="none" poster="assets/tide.webp" data-clip="tide"></video>
         <img class="layer leaves" aria-hidden="true" alt="" src="assets/layers/leaves-1600.webp" srcset="assets/layers/leaves-1600.webp 1600w, assets/layers/leaves-3840.webp 3840w" sizes="(max-aspect-ratio: 4/5) 155vw, (max-aspect-ratio: 16/9) 180vh, 104vw" fetchpriority="low">
       </div>
       <div class="copy">
@@ -137,7 +137,7 @@
   <section class="step" id="lights" aria-labelledby="lights-heading">
     <div class="panel night">
       <div class="night-art" aria-hidden="true">
-        <video muted playsinline loop preload="none" poster="assets/prism.webp" data-clip="prism"></video>
+        <video muted playsinline loop preload="none" poster="assets/aurora.webp" data-clip="aurora"></video>
       </div>
       <div class="copy">
         <h2 id="lights-heading">Stay online.<br>Dim the lights.</h2>
@@ -188,7 +188,7 @@
   <button class="round dismiss" aria-label="Close"><svg aria-hidden="true" class="icon"><use href="#close"/></svg></button>
   <h2 id="install-title">Set up Glimlow</h2>
   <p id="instructions"></p>
-  <p id="preferences">In the app, press <kbd>C</kbd> and choose a thumbnail under <strong>Preferred style</strong>. Every launch starts with that style. Choose <strong>Automatic</strong> for Sequential or Shuffle. Both start with all 15 styles. Include just the ones you like, even if that’s only one.</p>
+  <p id="preferences">In the app, press <kbd>C</kbd> and choose a thumbnail under <strong>Preferred style</strong>. Every launch starts with that style. Choose <strong>Automatic</strong> for Sequential or Shuffle. Both start with all 15 styles. Choose <strong>Edit rotation</strong> to include just the ones you like, then <strong>Done</strong> to return to your favorites.</p>
   <p><strong>Color Preferences</strong> sets the palette. Auto keeps the original colors. Adjust <strong>Chaos</strong> in steps of 5. Start at 50, lower it for a gentle drift or raise it to watch new curls, branches and ripples emerge.</p>
   <p><strong>System audio</strong> starts off. Choose Ambient for a subtle response or Visualizer for stronger movement. Glimlow processes playback locally, including calls and alerts. It never uses the microphone, saves sound or listens in screensaver mode.</p>
   <p>For this session only, press <kbd>F</kbd> for the next style, <kbd>1</kbd>–<kbd>9</kbd> for the first nine styles or <kbd>0</kbd> to cycle. Use the fullscreen icon to fill every display and <kbd>Esc</kbd> to return.</p>
@@ -199,7 +199,7 @@
   <img src="assets/mark.png" alt="" width="44" height="44">
   <h2 id="performance-title">Built to run for hours.</h2>
   <p>Glimlow runs offline with Direct3D on Windows, Metal on macOS and OpenGL on Linux. It prefers integrated graphics, targets 30 frames per second, and lowers rendering resolution when your GPU needs more time.</p>
-  <p>In our Windows 1.1 tests on Intel Arc integrated graphics, the renderer averaged 29.95 to 29.99 fps with one or two 1080p views. Actual performance depends on your hardware and workload.</p>
+  <p>On an Apple M6, each of the 15 styles used under 5 ms of GPU time at the 95th percentile for two 1080p views. These measurements exclude display composition. Performance varies with hardware and workload.</p>
   <p>Fullscreen asks your system to stay awake on AC power. Your normal power settings apply on battery or when minimized or locked. Dimming changes the artwork only. No screensaver can guarantee protection from burn-in.</p>
   <a class="text-action" href="https://github.com/RealEmmettS/glimlow/blob/main/docs/engineering.md">Read the benchmark <svg aria-hidden="true" class="icon"><use href="#arrow"/></svg></a>
 </dialog>

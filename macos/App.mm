@@ -208,7 +208,11 @@ static bool onAC() {
     if([NSProcessInfo.processInfo.arguments containsObject:@"--smoke-test"]) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{
             [self toggle:nil];self->_frames=0;self->_start=CACurrentMediaTime();
-            for(int i=1;i<=5;i++) dispatch_after(dispatch_time(DISPATCH_TIME_NOW,i*NSEC_PER_SEC),dispatch_get_main_queue(),^{ [self next:nil]; });
+            for(int i=1;i<=sf::count;i++) {
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW,i*350*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+                    [self next:nil];
+                });
+            }
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW,8*NSEC_PER_SEC),dispatch_get_main_queue(),^{
                 NSLog(@"Glimlow verified %lu screens, %d frames in %.3fs, AC %d, assertion %u",self->_screens.count,self->_frames,CACurrentMediaTime()-self->_start,self->_ac,self->_assertion);
                 [self toggle:nil];[NSApp terminate:nil];

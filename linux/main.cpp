@@ -230,9 +230,9 @@ void activate(GtkApplication*,gpointer){
     if(!watch) g_timeout_add(33,tick,nullptr);
     if(smoke) g_timeout_add(300,[](gpointer)->gboolean{
         static int step=0;
-        if(step==0 || step==6)toggle();
+        if(step==0 || step==sf::count)toggle();
         select(panels.front()->journey.next(elapsed));
-        if(++step==8){g_print("Glimlow smoke: %u frames\n",draws);failed=draws<2;quit();return G_SOURCE_REMOVE;}
+        if(++step==sf::count+2){g_print("Glimlow smoke: %u frames\n",draws);failed=draws<2;quit();return G_SOURCE_REMOVE;}
         return G_SOURCE_CONTINUE;
     },nullptr);
 }

@@ -28,7 +28,7 @@ Run `script/capture.sh build-mac/GlimlowLab Aurora Tide Nebula` to refresh those
 
 ## Audio response
 
-Only an explicit selection in the desktop app starts system audio. The automatic saver and browser never request capture. `AudioMeter` separates low, middle and high frequencies and estimates onsets from rising energy over 10 ms windows. It retains four smoothed levels and discards PCM. The renderer reads these levels without blocking and fades them when callbacks stop. Ambient scales the response to 22 percent. The session ends on Off, quit or a lock notification. Test with synthetic signals first, then opt in on a test desktop and check denial, interrupted start, silence, output changes and teardown. Never use a microphone as a fallback.
+Only an explicit selection in the desktop app starts system audio. The automatic saver and browser never request capture. `AudioMeter` separates low, middle and high frequencies and estimates onsets from rising energy over 10 ms windows. It retains four smoothed levels and discards PCM. The renderer reads these levels without blocking and fades them when callbacks stop. Ambient scales the response to 22 percent. The session ends on Off, quit or a lock notification. Test with synthetic signals first, then opt in on a test desktop and check denial, interrupted start, silence, output changes and teardown. Never use a microphone as a fallback. The Debian CI job runs a private PulseAudio server with a null output. A generated 780 Hz tone must register in the middle band through the real monitor, attenuate in Ambient and return to zero on Off.
 
 Run `ctest --test-dir build-mac -R audio-response` and `python3 tests/motion.py`. The last optional lab parameter injects a synthetic response from 0 to 1. This exercises every preset without requesting system permissions.
 
@@ -54,19 +54,29 @@ The `screen-saver-settings` test covers both routes, delayed confirmation, unkno
 
 ### Apple M6 measurements
 
-Each 1080p result below sums Metal GPU time for two views. GlimlowLab rendered 30 warmup frames followed by 300 samples per row. These measurements exclude display composition.
+Each 1080p result below at Chaos 50 in silence sums Metal GPU time for two views. GlimlowLab rendered 30 warmup frames followed by 300 samples per row. These measurements exclude display composition.
 
 | Preset | Median | 95th percentile |
 | --- | ---: | ---: |
-| Silk | 2.048 ms | 2.269 ms |
-| Prism | 2.048 ms | 2.151 ms |
-| Abyss | 2.927 ms | 3.101 ms |
-| Bloom | 1.486 ms | 1.702 ms |
-| Ember | 1.191 ms | 1.330 ms |
-| Echo | 0.857 ms | 0.954 ms |
-| Rapid transitions | 2.590 ms | 4.374 ms |
+| Auto | 2.422 ms | 3.642 ms |
+| Silk | 2.421 ms | 3.564 ms |
+| Prism | 2.422 ms | 3.616 ms |
+| Abyss | 3.368 ms | 4.546 ms |
+| Bloom | 2.141 ms | 3.202 ms |
+| Ember | 3.539 ms | 4.637 ms |
+| Echo | 1.479 ms | 2.537 ms |
+| Aurora | 1.658 ms | 2.867 ms |
+| Tide | 1.920 ms | 3.124 ms |
+| Nebula | 0.927 ms | 1.519 ms |
+| Mercury | 1.075 ms | 2.355 ms |
+| Atlas | 0.352 ms | 0.733 ms |
+| Grove | 1.604 ms | 2.856 ms |
+| Eclipse | 0.593 ms | 1.014 ms |
+| Ink | 0.888 ms | 1.475 ms |
+| Chime | 0.418 ms | 0.797 ms |
+| Transitions | 2.754 ms | 5.901 ms |
 
-A separate unlocked run recorded 492 draws across two displays in 8.16 seconds. That is about 30 draws per second per display. A locked session produced zero frames and no display wake assertion.
+A prior unlocked run recorded 492 draws across two displays in 8.16 seconds. That is about 30 draws per second per display. A locked session produced zero frames and no display wake assertion.
 
 ## Linux
 

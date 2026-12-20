@@ -225,6 +225,7 @@ layout();
 if (root.classList.contains('opening')) openCamera();
 if (params.has('p')) scrollTo({ top: clamp(Number(params.get('p'))) * (root.scrollHeight - innerHeight), behavior: 'instant' });
 if (capture) {
+  demo.loadPosters();
   await document.fonts.ready;
   await Promise.all([...document.images].map(image => image.decode().catch(() => {})));
   paint();

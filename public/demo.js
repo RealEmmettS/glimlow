@@ -99,6 +99,11 @@ export function createDemo(reduced) {
     paint();
   }
 
+  function loadPosters() {
+    styles.forEach((button, i) => {
+      button.style.setProperty('--poster', 'url("assets/' + presets[i].toLowerCase() + '.webp")');
+    });
+  }
   function sync() {
     cancelAnimationFrame(request);
     last = 0;
@@ -106,6 +111,7 @@ export function createDemo(reduced) {
     if (!active) return;
     if (!started) {
       started = true;
+      loadPosters();
       renderer(canvas).catch(error => console.warn(error.message)).then(result => {
         draw = result;
         if (!draw) useClips();
@@ -160,7 +166,6 @@ export function createDemo(reduced) {
     sync();
   }
   styles.forEach((button, i) => {
-    button.style.setProperty('--poster', 'url("assets/' + presets[i].toLowerCase() + '.webp")');
     button.addEventListener('click', () => select(i));
     button.addEventListener('keydown', event => {
       const move = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
@@ -175,7 +180,7 @@ export function createDemo(reduced) {
   playback.addEventListener('click', () => pause(!paused));
   pause(paused);
   return {
-    next, select, pause,
+    next, select, pause, loadPosters,
     visible(value) {
       if (value === active) return;
       active = value;

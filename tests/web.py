@@ -135,6 +135,12 @@ with sync_playwright() as p:
                 return true;
             }''')
             page.locator('[data-mode="0"]').click()
+            if width==390 and engine=='chromium':
+                # Horizontal browsing should never pick another style.
+                page.locator('.styles').hover()
+                page.mouse.wheel(300,0)
+                page.wait_for_function("document.querySelector('.styles').scrollLeft > 120")
+                assert page.locator('.styles [aria-pressed=true]').inner_text()==presets[0]
             for next_name in presets[1:]+presets[:1]:
                 page.keyboard.press('f')
                 assert page.locator('.styles [aria-pressed=true]').inner_text()==next_name

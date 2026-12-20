@@ -189,8 +189,14 @@ int main() {
             assert(NSMinY(first)>NSMaxY(second) && NSMinY(second)>NSMaxY(bounds(body,@"Activate Glimlow")));
             capture(body,appearance);
             NSRect update = bounds(body,@"Check for Updates…");
-            NSRect preview=bounds(body,@"Preview");
-            assert(NSMidY(preview)==NSMidY(update) && NSMaxX(preview)<=NSMinX(update));
+            // Older AppKit button frames include the outer shadow. NSStackView
+            // lays out the visible controls using their alignment rectangles.
+            auto alignment=[&](NSString *title) {
+                NSButton *control=button(body,title);
+                return [control alignmentRectForFrame:bounds(body,title)];
+            };
+            NSRect preview=alignment(@"Preview"),check=alignment(@"Check for Updates…");
+            assert(fabs(NSMidY(preview)-NSMidY(check))<=1 && NSMinX(check)-NSMaxX(preview)>=6);
             NSRect activate = bounds(body,@"Activate Glimlow");
             NSRect timer = bounds(body,@"Configure Timer…");
             NSRect choose = bounds(body,@"Choose Saver…");

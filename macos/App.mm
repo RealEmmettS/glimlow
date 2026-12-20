@@ -208,7 +208,8 @@ static bool onAC() {
     if([NSProcessInfo.processInfo.arguments containsObject:@"--smoke-test"]) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{
             [self toggle:nil];self->_frames=0;self->_start=CACurrentMediaTime();
-            for(int i=1;i<=sf::count;i++) {
+            BOOL steady=[NSProcessInfo.processInfo.arguments containsObject:@"--steady"];
+            for(int i=1;!steady && i<=sf::count;i++) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW,i*350*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
                     [self next:nil];
                 });

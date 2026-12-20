@@ -63,7 +63,10 @@ static const char *source=
 }
 -(sf::Art)playingStyle { return journey.target; }
 -(BOOL)render:(double)time light:(float)light {
-    NSSize size=[self convertSizeToBacking:self.bounds.size];
+    // MTKView changes its layer scale to match drawableSize. Measuring
+    // through that layer compounds every quality reduction on the next tick.
+    CGFloat backing=self.window.backingScaleFactor ?: 1;
+    NSSize size=NSMakeSize(self.bounds.size.width*backing,self.bounds.size.height*backing);
     if(size.width<1 || size.height<1) return NO;
     sf::Size s=sf::resolution(size.width,size.height,quality.scale);
     CGSize pixels=CGSizeMake(s.w,s.h);

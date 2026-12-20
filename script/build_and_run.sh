@@ -10,7 +10,7 @@ case "${1:-run}" in
   --debug) lldb "$app/Contents/MacOS/Glimlow";;
   --smoke-test)
     : >build-mac/smoke.log
-    open -n -W --stderr "$PWD/build-mac/smoke.log" "$app" --args --smoke-test
+    open -n -W --stderr "$PWD/build-mac/smoke.log" "$app" --args "$@"
     cat build-mac/smoke.log
     grep -Eq 'verified [1-9][0-9]* screens, [1-9][0-9]* frames' build-mac/smoke.log || {
       echo 'No visible frames. Run the smoke test with the Mac unlocked and Glimlow active.' >&2; exit 1;

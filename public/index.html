@@ -12,8 +12,8 @@
   <meta property="og:image" content="https://raw.githubusercontent.com/RealEmmettS/glimlow/main/public/assets/share.jpg">
   <meta property="og:image:alt" content="Glimlow beside a glowing glass spiral">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" type="image/png" href="assets/favicon.png">
-  <link rel="apple-touch-icon" href="assets/mark.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="assets/favicon.png?glass">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/touch.png">
   <script>
     // Avoid flashing the final camera position while the module loads.
     if (!location.hash && !location.search && matchMedia('(prefers-reduced-motion: no-preference) and (min-height: 581px) and (min-width: 356px)').matches) {
@@ -46,7 +46,7 @@
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-6-6 6 6-6 6"/></symbol>
 </svg>
 <header hidden>
-  <a href="#home" class="brand"><img src="assets/mark.png" alt="" width="44" height="44">Glimlow</a>
+  <a href="#home" class="brand"><img src="assets/mark.png?glass" alt="" width="44" height="44">Glimlow</a>
   <a href="#get" class="cta outline" id="get-link">Download<svg aria-hidden="true" class="icon"><use href="#download"/></svg></a>
 </header>
 <main>
@@ -54,7 +54,7 @@
     <div class="panel hero">
       <div class="world" aria-hidden="true"><img class="layer spiral" aria-hidden="true" alt="" src="assets/layers/spiral-1600.webp" srcset="assets/layers/spiral-1600.webp 1600w, assets/layers/spiral-3840.webp 3840w" sizes="(max-aspect-ratio: 4/5) 155vw, (max-aspect-ratio: 16/9) 180vh, 104vw" fetchpriority="high"></div>
       <div class="copy hero-copy">
-        <img src="assets/mark.png" alt="" width="44" height="44">
+        <img src="assets/mark.png?glass" alt="" width="44" height="44">
         <h1 id="title"><span>Glimlow</span></h1>
         <p>A living screensaver for your desktop. 15 styles drawn in real time.</p>
         <div class="actions">
@@ -196,7 +196,7 @@
 </dialog>
 <dialog id="performance" aria-labelledby="performance-title">
   <button class="round dismiss" aria-label="Close"><svg aria-hidden="true" class="icon"><use href="#close"/></svg></button>
-  <img src="assets/mark.png" alt="" width="44" height="44">
+  <img src="assets/mark.png?glass" alt="" width="44" height="44">
   <h2 id="performance-title">Built to run for hours.</h2>
   <p>Glimlow runs offline with Direct3D on Windows, Metal on macOS and OpenGL on Linux. It prefers integrated graphics, targets 30 frames per second, and lowers rendering resolution when your GPU needs more time.</p>
   <p>On an Apple M6, each of the 15 styles used under 5 ms of GPU time at the 95th percentile for two 1080p views. These measurements exclude display composition. Performance varies with hardware and workload.</p>

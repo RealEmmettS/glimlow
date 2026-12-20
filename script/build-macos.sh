@@ -8,7 +8,7 @@ mkdir -p dist build-mac/Glimlow.iconset
 for size in 16 32 128 256 512; do
   for scale in 1 2; do
     suffix=""; if [[ $scale = 2 ]]; then suffix=@2x; fi
-    sips -Z "$((size*scale))" docs/icon.png --out "build-mac/Glimlow.iconset/icon_${size}x${size}$suffix.png" >/dev/null
+    sips -Z "$((size*scale))" docs/icon-mac.png --out "build-mac/Glimlow.iconset/icon_${size}x${size}$suffix.png" >/dev/null
   done
 done
 mkdir -p build-mac/Glimlow.app/Contents/Resources

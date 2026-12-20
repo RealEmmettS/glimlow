@@ -70,6 +70,18 @@ with sync_playwright() as p:
             page.route('**/releases.json',lambda r:r.fulfill(json=catalog))
             page.goto(base)
             page.wait_for_function('document.querySelector("#chosen").hasAttribute("href")')
+            if width==1440:
+                assert page.evaluate("""async () => {
+                    for (const [rel, size] of [['icon', 48], ['apple-touch-icon', 180]]) {
+                        const icon = new Image();
+                        icon.src = document.querySelector('link[rel="'+rel+'"]').href;
+                        await icon.decode();
+                        if (icon.naturalWidth !== size || icon.naturalHeight !== size) return false;
+                    }
+                    const mark = document.querySelector('.hero-copy img');
+                    await mark.decode();
+                    return mark.naturalWidth === 128 && mark.naturalHeight === 128;
+                }""")
             primary=page.locator('[data-download]').first
             assert primary.is_visible() and 'Glimlow' in page.title()
             if expected: assert primary.get_attribute('href')==downloads+expected,primary.get_attribute('href')

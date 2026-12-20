@@ -60,7 +60,7 @@ int main() {
     @autoreleasepool {
         [NSApplication sharedApplication];
         NSString *root=[@(__FILE__).stringByDeletingLastPathComponent stringByDeletingLastPathComponent];
-        NSImage *icon=[[NSImage alloc] initWithContentsOfFile:[root stringByAppendingPathComponent:@"docs/icon.png"]];
+        NSImage *icon=[[NSImage alloc] initWithContentsOfFile:[root stringByAppendingPathComponent:@"docs/icon-mac.png"]];
         if(icon) NSApp.applicationIconImage=icon;
         NSString *folder=[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
         NSString *path=[folder stringByAppendingPathComponent:@"preferred-style"];

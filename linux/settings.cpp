@@ -79,6 +79,8 @@ struct Settings {
     void (*play)(sf::Preferences,sf::Setting);
     GtkWidget *styles[sf::count+1],*checks[sf::count+1],*playing;
     GtkWidget *galleryTitle,*pageNumber,*hint,*back,*next,*edit,*all,*order,*audio,*audioStatus;
+    static constexpr int pages=(sf::count+5)/6;
+    GtkWidget *grids[pages]{};
     int saved=0,page=0;
     bool editing=false;
     guint audioTimer=0;
@@ -105,10 +107,10 @@ struct Settings {
         auto title=editing?"Included · "+std::to_string(std::popcount(p.enabled))+" of "+std::to_string(sf::count)
             :p.style==sf::Art::Evolve?std::string("Preferred style"):"Preferred style · "+std::string(sf::styleName(p.style));
         gtk_label_set_text(GTK_LABEL(galleryTitle),title.c_str());
-        auto number=std::to_string(page+1)+" / "+std::to_string((sf::count+5)/6);
+        auto number=std::to_string(page+1)+" / "+std::to_string(pages);
         gtk_label_set_text(GTK_LABEL(pageNumber),number.c_str());
         gtk_button_set_label(GTK_BUTTON(edit),editing?"Done":"Edit rotation");
-        gtk_widget_set_visible(hint,page==(sf::count-1)/6);
+        for(int i=0;i<pages;++i) gtk_widget_set_visible(grids[i],i==page);
         gtk_label_set_text(GTK_LABEL(hint),editing?"Sequential and Shuffle share this list. Keep at least one style."
             :"A favorite pauses rotation. Choose Automatic to resume.");
         gtk_widget_set_visible(all,editing);
@@ -119,7 +121,7 @@ struct Settings {
             auto name=std::string(sf::styleName(sf::styleAt(i)));
             if(editing && i) name="Include "+name+" in Automatic";
             gtk_accessible_update_property(GTK_ACCESSIBLE(styles[i]),GTK_ACCESSIBLE_PROPERTY_LABEL,name.c_str(),-1);
-            gtk_widget_set_visible(styles[i],i?(i-1)/6==page:!editing);
+            if(!i) gtk_widget_set_visible(styles[0],!editing);
             gtk_widget_set_sensitive(styles[i],!editing || p.enabled!=bit);
             gtk_widget_set_tooltip_text(styles[i],editing && p.enabled==bit?"Keep at least one style in Automatic.":name.c_str());
             gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(styles[i]),selected);
@@ -148,7 +150,6 @@ struct Settings {
         auto choice=glimlow::favorite();
         auto setting=sf::Setting::Style;
         if(button==next || button==back || button==edit) {
-            constexpr int pages=(sf::count+5)/6;
             if(button==edit) {
                 editing=!editing;
                 if(!editing && choice.style!=sf::Art::Evolve) page=int(choice.style)/6;
@@ -285,18 +286,22 @@ struct Settings {
         gtk_widget_set_hexpand(all,TRUE);
         gtk_widget_set_margin_bottom(rotation,4);
         append(root,rotation);
-        auto grid=gtk_grid_new();
-        gtk_grid_set_column_homogeneous(GTK_GRID(grid),TRUE);
-        gtk_grid_set_column_spacing(GTK_GRID(grid),8);
-        gtk_grid_set_row_spacing(GTK_GRID(grid),4);
-        gtk_widget_set_size_request(grid,-1,150);
-        gtk_grid_set_row_homogeneous(GTK_GRID(grid),TRUE);
-        append(root,grid);
+        // A single homogeneous grid can reserve space for hidden rows.
+        // Give each page its own two rows so the window stays compact.
+        for(auto &grid:grids) {
+            grid=gtk_grid_new();
+            gtk_grid_set_column_homogeneous(GTK_GRID(grid),TRUE);
+            gtk_grid_set_column_spacing(GTK_GRID(grid),8);
+            gtk_grid_set_row_spacing(GTK_GRID(grid),4);
+            gtk_widget_set_size_request(grid,-1,150);
+            gtk_grid_set_row_homogeneous(GTK_GRID(grid),TRUE);
+            append(root,grid);
+        }
         hint=label("","dim-label");
         gtk_label_set_xalign(GTK_LABEL(hint),.5);
         gtk_label_set_wrap(GTK_LABEL(hint),TRUE);
         gtk_label_set_max_width_chars(GTK_LABEL(hint),52);
-        gtk_grid_attach(GTK_GRID(grid),hint,0,(sf::count+2)/3,3,1);
+        gtk_grid_attach(GTK_GRID(grids[pages-1]),hint,0,1,3,1);
         for(int i=0;i<=sf::count;i++){
             auto name=sf::styleName(sf::styleAt(i)).data();
             auto button=styles[i]=gtk_toggle_button_new();
@@ -321,7 +326,7 @@ struct Settings {
                     },pixels,g_object_unref);
                 append(content,picture);
                 gtk_widget_set_halign(caption,GTK_ALIGN_CENTER);
-                gtk_grid_attach(GTK_GRID(grid),button,(i-1)%3,(i-1)/3,1,1);
+                gtk_grid_attach(GTK_GRID(grids[(i-1)/6]),button,(i-1)%3,((i-1)/3)%2,1,1);
             }else{
                 gtk_widget_set_hexpand(button,TRUE);
                 gtk_widget_set_halign(caption,GTK_ALIGN_CENTER);

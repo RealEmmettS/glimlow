@@ -5,6 +5,7 @@
 #include <functional>
 #include "preference.h"
 #include "gallery.h"
+#include "gallery_controls.h"
 #include "update.h"
 
 // Use the system button theme in both the app and the screen saver dialog.
@@ -29,6 +30,7 @@ inline std::wstring name(const std::wstring &path,bool enabled) {
 struct Playback {
     Art playing;
     std::function<void(Preferences,Setting)> apply;
+    std::function<void(HWND,Preferences)> preview;
 };
 
 inline std::wstring wide(std::string_view text) {
@@ -59,6 +61,7 @@ inline void poster(HWND dlg,const DRAWITEMSTRUCT &item,int page) {
 
 struct View {
     Playback *playback=nullptr;
+    GalleryScroll swipe;
     winupdate::Job updateJob;
     HFONT title=nullptr,heading=nullptr;
     bool restore=false,editing=false;
@@ -95,6 +98,11 @@ inline bool highContrast() {
     HIGHCONTRASTW state{sizeof(state)};
     return SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(state),&state,0) && (state.dwFlags&HCF_HIGHCONTRASTON);
 }
+inline RECT galleryBounds(HWND dlg) {
+    RECT box{13,59,263,176};
+    MapDialogRect(dlg,&box);
+    return box;
+}
 inline void panel(HWND dlg) {
     PAINTSTRUCT ps{};
     HDC dc=BeginPaint(dlg,&ps);
@@ -105,8 +113,7 @@ inline void panel(HWND dlg) {
     auto pen=SelectObject(dc,edge);
     auto fill=SelectObject(dc,GetSysColorBrush(COLOR_WINDOW));
     RoundRect(dc,box.left,box.top,box.right,box.bottom,radius,radius);
-    RECT galleryBox{13,59,263,176};
-    MapDialogRect(dlg,&galleryBox);
+    RECT galleryBox=galleryBounds(dlg);
     RoundRect(dc,galleryBox.left,galleryBox.top,galleryBox.right,galleryBox.bottom,radius,radius);
     for(int y:{300,336}){
         RECT line{48,y,254,y};

@@ -43,7 +43,8 @@ Automatic playback works with XScreenSaver idle reporting on X11, Wayland idle n
 
 Press **C** to open Settings. Your style, rotation, palette and Chaos settings take effect immediately. Your app and screen saver share those choices on this computer.
 
-- **Preferred style** shows 15 previews. Select one to keep it moving on every display without cycling. Each screen has its own view. Choose **Automatic** to bring back the rotation.
+- **Preferred style** shows 15 styles. Swipe sideways with two fingers on your trackpad over the gallery or use the page buttons. Browsing leaves your selection alone. Pick one style to keep it moving on every display. Each screen has its own view. Choose **Automatic** to bring back the rotation.
+- **Preview** fills every display with your saved style or rotation, colors and Chaos. In **Edit rotation**, it plays the included styles in the chosen order even if you have a favorite. Any active desktop audio response continues. Click or press **Escape** to return to the same page in Settings and resume your session. Preview leaves your screen saver and timer alone.
 - **Sequential** follows gallery order. **Shuffle** starts a fresh random order each session and plays each included style once per cycle. Both share one list with all 15 enabled by default. Choose **Edit rotation**, select the styles to include across the three pages and click **Done**. Keep at least one style enabled. **Include all** restores the full list. Choosing a favorite preserves your list.
 - **Color Preferences** centers the palette on Red, Orange, Gold, Green, Teal, Blue, Violet or Pink while keeping variations in hue, shadow and light. **Auto** keeps each style’s original colors.
 - **Chaos** moves in steps of 5 from 0 to 100. Choose 0 for a gentle drift and **50** for the original motion. Raise it toward 100 to see branches divide, currents cross and star fields curl. Style timing stays the same.

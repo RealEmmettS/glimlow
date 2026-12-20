@@ -1,4 +1,5 @@
 #include "journey.h"
+#include "gallery_controls.h"
 #include "update.h"
 #include <cassert>
 #include <numeric>
@@ -15,6 +16,42 @@ int main(int argc,char **argv) {
         assert(offer.url==update::base+"download/v2.0.1/"+argv[2]);
         assert(offer.sha==argv[3]);
         return 0;
+    }
+    {
+        GalleryScroll swipe;
+        assert(!swipe.move(13,2,1,true) && swipe.horizontal());
+        assert(!swipe.move(-4,0,1.1,true));
+        assert(swipe.move(24,0,1.2,true)==1);
+        assert(!swipe.move(90,0,1.7,true));
+        swipe.reset();
+        assert(!swipe.move(4,12,2,true) && !swipe.horizontal());
+        assert(!swipe.move(-70,0,2.1,true));
+        swipe.reset();
+        assert(!swipe.move(-25,0,3,false));
+        assert(!swipe.move(-15,0,3.3,false));
+        assert(swipe.move(-17,0,3.4,false)==-1);
+        assert(!swipe.move(-32,0,3.5,false));
+        assert(swipe.move(32,0,3.8,false)==1);
+    }
+    {
+        SettingsPreview preview;
+        Journey scene;
+        double elapsed=20;
+        scene.select(19,0,Art::Ink);
+        auto blend=scene.weights(elapsed,0);
+        Preferences prefs{Art::Prism,5,75,false,(1u<<6)|(1u<<7)};
+        preview.begin(scene,elapsed,previewChoice(prefs,false));
+        assert(preview.active() && elapsed==0 && scene.weights(0,0)[1]==1);
+        assert(scene.appearance.palette(0).y==1 && scene.appearance.level(0)==.5);
+        elapsed=600;
+        preview.begin(scene,elapsed,{});
+        assert(elapsed==600 && scene.weights(elapsed,1)[1]==1);
+        preview.end(scene,elapsed);
+        assert(!preview.active() && elapsed==20 && scene.target==Art::Ink && scene.weights(elapsed,0)==blend);
+        preview.begin(scene,elapsed,previewChoice(prefs,true));
+        assert(prefs.style==Art::Prism && scene.weights(0,0)[6]==1 && scene.weights(600,0)[7]==1);
+        preview.end(scene,elapsed);
+        assert(scene.weights(elapsed,0)==blend);
     }
     assert(brightness(true,1200)==1 && brightness(false,86400)==1);
     assert(std::abs(brightness(true,1500)-.61)<.001 && std::abs(brightness(true,1800)-.22)<.001);

@@ -1,6 +1,7 @@
 #include "activation.h"
 #include "preferred_style.h"
 #include "render.h"
+#include "gallery_controls.h"
 #include "system_audio.h"
 #include <filesystem>
 #include <fstream>
@@ -23,11 +24,14 @@ std::vector<std::unique_ptr<Surface>> panels;
 bool capture=false, fHeld=false;
 guint watchTimer=0;
 bool full=false,saver=false,watch=false,smoke=false,failed=false,ac=false,locked=false;
+sf::SettingsPreview preview;
+GtkWindow *previewSettings=nullptr;
 unsigned minutes=0,inhibit=0,draws=0;
 double elapsed=0,prev=0,idle=0;
 double now(){return g_get_monotonic_time()/1.e6;}
 void toggle();
 void dismiss();
+void beginPreview(GtkWindow *settings,sf::Preferences choice);
 void quit(){sf::systemAudio.stop();g_application_quit(G_APPLICATION(app));}
 bool externalPower(){
     std::error_code ec;
@@ -41,7 +45,7 @@ bool externalPower(){
     return !ec && !battery;
 }
 void power(bool active){
-    bool want=sf::stayAwake(full,active,ac) && !saver && !smoke;
+    bool want=sf::stayAwake(full,active,ac) && !saver && !smoke && !preview.active();
     if(want && !inhibit) inhibit=gtk_application_inhibit(app,panels.front()->window,
         GtkApplicationInhibitFlags(GTK_APPLICATION_INHIBIT_IDLE|GTK_APPLICATION_INHIBIT_SUSPEND),"Glimlow fullscreen on external power");
     if(!want && inhibit) {gtk_application_uninhibit(app,inhibit);inhibit=0;}
@@ -83,6 +87,10 @@ gboolean draw(GtkGLArea *area,GdkGLContext*,gpointer data){
 gboolean key(GtkEventControllerKey*,guint code,guint,GdkModifierType mods,gpointer){
     idle=now();
     if(saver){dismiss();return TRUE;}
+    if(preview.active()) {
+        if(code==GDK_KEY_Escape) dismiss();
+        return TRUE;
+    }
     if(mods&(GDK_CONTROL_MASK|GDK_ALT_MASK|GDK_SUPER_MASK)) return FALSE;
     code=gdk_keyval_to_lower(code);
     if(code==GDK_KEY_F11 || (code==GDK_KEY_Escape && full) || (code==GDK_KEY_Return && !full)) toggle();
@@ -98,7 +106,7 @@ gboolean key(GtkEventControllerKey*,guint code,guint,GdkModifierType mods,gpoint
                 return;
             }
             for(auto &p:panels) p->journey.apply(elapsed,p->index,prefs,setting);
-        });
+        },beginPreview);
     }
     else if(sf::presetKey(code)) select(sf::choiceForKey(code));
     else return FALSE;
@@ -109,7 +117,7 @@ bool button(Surface *p,double x,double y){
 }
 void pressed(GtkGestureClick *gesture,int,double x,double y,gpointer data){
     idle=now();
-    if(saver){dismiss();return;}
+    if(saver || preview.active()){dismiss();return;}
     auto p=(Surface*)data;
     if(button(p,x,y)){toggle();return;}
     if(!full){
@@ -184,8 +192,22 @@ void layout(){
     }
 }
 void toggle(){full=!full;idle=now();layout();}
+void beginPreview(GtkWindow *settings,sf::Preferences choice){
+    if(preview.active() || full || locked) return;
+    preview.begin(panels.front()->journey,elapsed,choice);
+    previewSettings=settings;
+    gtk_widget_set_visible(GTK_WIDGET(settings),FALSE);
+    toggle();
+}
 void dismiss(){
     power(false);
+    if(preview.active()){
+        preview.end(panels.front()->journey,elapsed);
+        toggle();
+        gtk_window_present(previewSettings);
+        previewSettings=nullptr;
+        return;
+    }
     if(!watch){quit();return;}
     if(watchTimer){g_source_remove(watchTimer);watchTimer=0;}
     while(!panels.empty()){gtk_window_destroy(panels.back()->window);panels.pop_back();}
@@ -229,10 +251,23 @@ void activate(GtkApplication*,gpointer){
     g_timeout_add_seconds(2,[](gpointer)->gboolean{ac=externalPower();return G_SOURCE_CONTINUE;},nullptr);
     if(!watch) g_timeout_add(33,tick,nullptr);
     if(smoke) g_timeout_add(300,[](gpointer)->gboolean{
-        static int step=0;
+        static int step=-3;
+        static GtkWindow *settings=nullptr;
+        if(step<0) {
+            if(!settings) settings=showSettings(panels.front()->window,sf::Art::Evolve,nullptr,beginPreview);
+            else {
+                if(!full || !preview.active() || panels.front()->journey.target!=sf::Art::Tide) failed=true;
+                if(step==-2) key(nullptr,GDK_KEY_Escape,0,GdkModifierType(0),nullptr);
+                else pressed(nullptr,1,30,20,panels.front().get());
+                if(full || preview.active() || !gtk_widget_get_visible(GTK_WIDGET(settings))) failed=true;
+            }
+            if(++step<0) beginPreview(settings,{sf::Art::Tide,5,75});
+            else gtk_window_destroy(settings);
+            return G_SOURCE_CONTINUE;
+        }
         if(step==0 || step==sf::count)toggle();
         select(panels.front()->journey.next(elapsed));
-        if(++step==sf::count+2){g_print("Glimlow smoke: %u frames\n",draws);failed=draws<2;quit();return G_SOURCE_REMOVE;}
+        if(++step==sf::count+2){g_print("Glimlow smoke: %u frames\n",draws);failed=failed || draws<2;quit();return G_SOURCE_REMOVE;}
         return G_SOURCE_CONTINUE;
     },nullptr);
 }

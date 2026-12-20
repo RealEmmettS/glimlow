@@ -35,8 +35,9 @@ CAPTION "Glimlow Settings"
 FONT 9, "Segoe UI"
 BEGIN
   CONTROL "", 110, "Static", SS_OWNERDRAW, 13, 10, 29, 27
-  LTEXT "Glimlow", 111, 49, 9, 110, 16
-  LTEXT "Version @PROJECT_VERSION@", 112, 49, 26, 110, 11
+  LTEXT "Glimlow", 111, 49, 9, 55, 16
+  LTEXT "Version @PROJECT_VERSION@", 112, 49, 26, 55, 11
+  PUSHBUTTON "Preview", 189, 108, 15, 51, 18
   PUSHBUTTON "Check for Updates...", 104, 165, 15, 98, 18
   LTEXT "", 186, 49, 10, 139, 11, NOT WS_VISIBLE
   CONTROL "Installer download", 187, "msctls_progress32", NOT WS_VISIBLE, 49, 24, 139, 8

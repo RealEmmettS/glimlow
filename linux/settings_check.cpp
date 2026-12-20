@@ -75,7 +75,12 @@ int main(){
         if(setting==sf::Setting::Audio) sf::systemAudio.select(p.audio);
         else assert(p.audio==sf::AudioMode::Off);
     };
-    auto window=showSettings(owner,playing,apply);
+    static sf::Preferences previewed;
+    static int previews=0;
+    auto window=showSettings(owner,playing,apply,[](GtkWindow*,sf::Preferences choice){
+        ++previews;
+        previewed=choice;
+    });
     auto body=GTK_WIDGET(window);
     auto click=[&](const char *text){
         auto button=find(body,text);
@@ -92,6 +97,7 @@ int main(){
     settle();
     assert(!saved && !writes && !find(body,"Disable Autostart") && find(body,"10 minutes"));
     assert(bounds("Check for Updates…")<bounds("Activate Glimlow"));
+    assert(bounds("Preview")==bounds("Check for Updates…"));
     assert(bounds("Activate Glimlow")<bounds("Configure Timer…"));
     UpdateProgress progress;
     auto updateButton=find(body,"Check for Updates…");
@@ -111,7 +117,7 @@ int main(){
     settle();
     assert(gtk_progress_bar_get_fraction(bar)==.65);
     assert(!g_strcmp0(gtk_label_get_text(GTK_LABEL(progress.status)),"65%   3.25 MB of 5.00 MB"));
-    assert(!gtk_widget_get_visible(updateButton));
+    assert(!gtk_widget_get_visible(updateButton) && !find(body,"Preview"));
     assert(gtk_widget_get_height(body)==fullHeight);
     g_printerr("Screen %d, window %d, settings content %.0f, viewport %.0f\n",screen.height,
         fullHeight,gtk_adjustment_get_upper(scroll),gtk_adjustment_get_page_size(scroll));
@@ -145,6 +151,33 @@ int main(){
     assert(!control(body,GTK_TYPE_PROGRESS_BAR) && gtk_widget_get_visible(updateButton));
     auto order=GTK_DROP_DOWN(control(body,GTK_TYPE_DROP_DOWN,"order"));
     auto audio=GTK_DROP_DOWN(control(body,GTK_TYPE_DROP_DOWN,"audio"));
+    auto gallery=control(body,GTK_TYPE_BOX,"presets");
+    assert(gallery);
+    auto controllers=gtk_widget_observe_controllers(gallery);
+    bool tested=false;
+    for(guint i=0;i<g_list_model_get_n_items(controllers);++i) {
+        auto controller=g_list_model_get_item(controllers,i);
+        if(GTK_IS_EVENT_CONTROLLER_SCROLL(controller)) {
+            auto swipe=[&](double dx,double dy) {
+                gboolean handled=FALSE;
+                g_signal_emit_by_name(controller,"scroll",dx,dy,&handled);
+                return handled;
+            };
+            g_signal_emit_by_name(controller,"scroll-begin");
+            assert(!swipe(1,50) && find(body,"Silk"));
+            g_signal_emit_by_name(controller,"scroll-end");
+            g_signal_emit_by_name(controller,"scroll-begin");
+            assert(swipe(50,0) && swipe(50,0) && find(body,"Aurora") && !find(body,"Silk"));
+            g_signal_emit_by_name(controller,"scroll-end");
+            g_signal_emit_by_name(controller,"scroll-begin");
+            assert(swipe(-50,0) && find(body,"Silk"));
+            g_signal_emit_by_name(controller,"scroll-end");
+            tested=true;
+        }
+        g_object_unref(controller);
+    }
+    g_object_unref(controllers);
+    assert(tested);
     assert(!changes && !feed && !std::filesystem::exists(glimlow::styleFolder()+"/playback"));
     assert(gtk_drop_down_get_selected(order)==0 && gtk_drop_down_get_selected(audio)==0);
     auto pick=[&](sf::Art style){
@@ -173,6 +206,9 @@ int main(){
         assert(last==sf::Setting::Rotation && glimlow::favorite().enabled==(sf::allStyles<<(i+1)&sf::allStyles));
     }
     assert(!gtk_widget_get_sensitive(gtk_widget_get_ancestor(find(body,"Chime"),GTK_TYPE_TOGGLE_BUTTON)));
+    click("Preview");
+    assert(previews==1 && previewed.style==sf::Art::Evolve && previewed.shuffle && previewed.enabled==(1u<<14));
+    assert(playing==sf::Art::Chime && glimlow::favorite().style==playing && find(body,"Done"));
     click("Include all");
     assert(glimlow::favorite().enabled==sf::allStyles && glimlow::favorite().shuffle);
     g_signal_emit_by_name(gtk_widget_get_ancestor(find(body,"Chime"),GTK_TYPE_TOGGLE_BUTTON),"clicked");
@@ -213,6 +249,8 @@ int main(){
     auto prefs=glimlow::favorite();
     assert(prefs.shuffle && prefs.enabled==before.enabled);
     assert(prefs.color==5 && prefs.chaos==75 && prefs.style==sf::Art::Prism && !writes);
+    click("Preview");
+    assert(previews==2 && previewed==prefs && !writes && !updates);
     settle();
     assert(bounds("Silk")<bounds("Bloom") && bounds("Bloom")<bounds("Activate Glimlow"));
     capture(window,"linux-activate.png");

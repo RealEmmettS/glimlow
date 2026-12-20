@@ -2,6 +2,7 @@
 #import "ScreenSaverSettings.h"
 #import "PreferredStyle.h"
 #include "gallery.h"
+#include "gallery_controls.h"
 #include "system_audio.h"
 #include <bit>
 
@@ -264,8 +265,27 @@ static NSView *symbol(NSString *name, NSColor *color) {
 }
 @end
 
-static NSBox *settingsGroup() {
-    NSBox *group = [NSBox new];
+@interface GLGallery : NSBox
+@property(copy) void (^turn)(int);
+@end
+@implementation GLGallery {
+    sf::GalleryScroll _scroll;
+}
+- (void)scrollWheel:(NSEvent *)event {
+    if(event.momentumPhase!=NSEventPhaseNone) return;
+    if(event.phase&(NSEventPhaseBegan|NSEventPhaseCancelled)) _scroll.reset();
+    if(event.phase&NSEventPhaseCancelled) return;
+    // AppKit reports content movement, including the user's natural scroll preference.
+    double unit=event.hasPreciseScrollingDeltas ? 1 : sf::GalleryScroll::threshold;
+    int step=_scroll.move(-event.scrollingDeltaX*unit,event.scrollingDeltaY*unit,
+                          event.timestamp,event.phase!=NSEventPhaseNone);
+    if(step) self.turn(step);
+    if(!_scroll.horizontal()) [super scrollWheel:event];
+    if(event.phase&NSEventPhaseEnded) _scroll.reset();
+}
+@end
+
+static NSBox *settingsGroup(NSBox *group) {
     group.boxType = NSBoxCustom;
     group.titlePosition = NSNoTitle;
     group.borderWidth = 1;
@@ -347,10 +367,14 @@ static NSBox *settingsGroup() {
     _hint.stringValue=_editing?@"Sequential and Shuffle share this list. Keep at least one style."
         :@"A favorite pauses rotation. Choose Automatic to resume.";
 }
-- (void)browse:(NSButton *)sender {
+- (void)turnPage:(int)step {
     constexpr int pages=(sf::count+5)/6;
-    _page=(_page+(int)sender.tag+pages)%pages;
+    _page=(_page+step+pages)%pages;
     [self displayGallery:gl::favorite(_styleFile)];
+}
+- (void)browse:(NSButton *)sender { [self turnPage:(int)sender.tag]; }
+- (void)preview:(id)sender {
+    if(self.previewStyle) self.previewStyle(self.window,sf::previewChoice(gl::favorite(_styleFile),_editing));
 }
 - (void)editRotation:(id)sender {
     _editing=!_editing;
@@ -454,7 +478,10 @@ static NSBox *settingsGroup() {
     return controls;
 }
 - (NSBox *)gallery {
-    NSBox *group=settingsGroup();
+    GLGallery *group=[GLGallery new];
+    settingsGroup(group);
+    __weak GLSettingsController *owner=self;
+    group.turn=^(int step){ [owner turnPage:step]; };
     NSView *body=group.contentView;
     _automatic=[NSButton radioButtonWithTitle:@"Automatic" target:self action:@selector(change:)];
     _automatic.tag=0;
@@ -526,8 +553,12 @@ static NSBox *settingsGroup() {
     icon.imageScaling = NSImageScaleProportionallyUpOrDown;
     [icon.widthAnchor constraintEqualToConstant:58].active = YES;
     [icon.heightAnchor constraintEqualToAnchor:icon.widthAnchor].active = YES;
-    NSStackView *header = row(icon,textColumn(@"Glimlow",label(@"Version " GLIMLOW_VERSION,12,NSFontWeightRegular),21),
-        [NSButton buttonWithTitle:@"Check for Updates…" target:self action:@selector(update:)]);
+    NSButton *preview=[NSButton buttonWithTitle:@"Preview" target:self action:@selector(preview:)];
+    preview.toolTip=@"Preview full screen. Click or press Escape to return.";
+    NSButton *update=[NSButton buttonWithTitle:@"Check for Updates…" target:self action:@selector(update:)];
+    NSStackView *actions=[NSStackView stackViewWithViews:@[preview,update]];
+    actions.spacing=8;
+    NSStackView *header = row(icon,textColumn(@"Glimlow",label(@"Version " GLIMLOW_VERSION,12,NSFontWeightRegular),21),actions);
     _playing=label(@"",12,NSFontWeightRegular);
     _playing.textColor=NSColor.secondaryLabelColor;
     _playing.alignment=NSTextAlignmentRight;
@@ -577,7 +608,7 @@ static NSBox *settingsGroup() {
         row(symbol(@"timer",NSColor.systemIndigoColor),textColumn(@"Start after",_delay,13),timer),
         row(symbol(@"arrow.uturn.backward",NSColor.systemOrangeColor),textColumn(@"Previous saver",_previous,13),_restore)
     ];
-    NSBox *group = settingsGroup();
+    NSBox *group = settingsGroup([NSBox new]);
     NSView *body = group.contentView;
     NSLayoutYAxisAnchor *top = body.topAnchor;
     for (NSStackView *line in lines) {
@@ -682,9 +713,10 @@ static GLSettingsController *controller;
 void updatePlayingStyle(sf::Art playing) {
     [controller displayPlaying:playing];
 }
-void showPreferences(sf::Art playing, GLStyleAction play) {
+void showPreferences(sf::Art playing, GLStyleAction play, GLPreviewAction preview) {
     if (!controller) controller = [GLSettingsController new];
     controller.playStyle=play;
+    controller.previewStyle=preview;
     updatePlayingStyle(playing);
     NSWindow *window = controller.window;
     if (!window.isVisible) {

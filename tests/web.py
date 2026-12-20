@@ -113,7 +113,8 @@ with sync_playwright() as p:
             assert 'package' in page.locator('#instructions').inner_text()
             assert all(text in page.locator('#install').inner_text() for text in
                        ['Preferred style','Automatic','Color Preferences','Chaos','steps of 5','this session only',
-                        'Sequential','Shuffle','15 styles','Ambient','Visualizer','microphone'])
+                        'Sequential','Shuffle','15 styles','Ambient','Visualizer','microphone',
+                        'trackpad','Preview','Escape','Edit rotation'])
             assert page.locator('#install').evaluate('d => d.scrollWidth <= d.clientWidth')
             assert page.locator('.styles [aria-pressed=true]').inner_text()=='Abyss'
             page.keyboard.press('Escape')

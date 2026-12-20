@@ -35,6 +35,15 @@ static NSRect bounds(NSView *body, NSString *title) {
     return frame;
 }
 
+static void scroll(NSButton *tile,int dx,int dy,bool momentum=false) {
+    assert(tile);
+    auto wheel=CGEventCreateScrollWheelEvent(nullptr,kCGScrollEventUnitPixel,2,dy,dx);
+    CGEventSetIntegerValueField(wheel,momentum?kCGScrollWheelEventMomentumPhase:kCGScrollWheelEventScrollPhase,
+                               momentum?1:kCGScrollPhaseBegan);
+    [tile scrollWheel:[NSEvent eventWithCGEvent:wheel]];
+    CFRelease(wheel);
+}
+
 static void capture(NSView *body,NSString *name) {
     if(!getenv("GLIMLOW_CAPTURE_SETTINGS"))return;
     [body layoutSubtreeIfNeeded];
@@ -81,6 +90,13 @@ int main() {
         auto order=(NSPopUpButton*)findControl(body,NSPopUpButton.class,@"Automatic order");
         assert(audio && !audio.enabled && audio.numberOfItems==3);
         controller.playStyle=callback;
+        __block int previews=0;
+        __block sf::Preferences previewed;
+        controller.previewStyle=^(NSWindow *owner,sf::Preferences choice) {
+            assert(owner==window);
+            ++previews;
+            previewed=choice;
+        };
         [controller prepareToShow];
         assert(audio.enabled && audio.indexOfSelectedItem==0 && order.numberOfItems==2 && order.indexOfSelectedItem==0);
         assert(!changes && !feed && ![NSFileManager.defaultManager fileExistsAtPath:path]);
@@ -88,6 +104,11 @@ int main() {
         NSLog(@"Settings frame %@",NSStringFromRect(window.frame));
         assert(window.frame.size.width <= 500 && window.frame.size.height <= 680);
         assert(button(body,@"Automatic").state==NSControlStateValueOn);
+        scroll(button(body,@"Silk"),-2,60);
+        scroll(button(body,@"Silk"),-60,0);
+        scroll(button(body,@"Aurora"),-80,0,true);
+        scroll(button(body,@"Aurora"),60,0);
+        assert(button(body,@"Silk") && !changes && ![NSFileManager.defaultManager fileExistsAtPath:path]);
         for(int i=0;i<sf::count;i++) {
             if(i && i%6==0) [button(body,@"Next styles") performClick:nil];
             [body layoutSubtreeIfNeeded];
@@ -112,6 +133,9 @@ int main() {
             assert(last==sf::Setting::Rotation && gl::favorite(path).enabled==(sf::allStyles<< (i+1) & sf::allStyles));
         }
         assert(!button(body,@"Chime").enabled && gl::favorite(path).style==sf::Art::Chime);
+        [button(body,@"Preview") performClick:nil];
+        assert(previews==1 && previewed.style==sf::Art::Evolve && previewed.shuffle && previewed.enabled==(1u<<14));
+        assert(playing==sf::Art::Chime && gl::favorite(path).style==playing && button(body,@"Done"));
         [button(body,@"Include all") performClick:nil];
         assert(gl::favorite(path).enabled==sf::allStyles && gl::favorite(path).shuffle);
         [button(body,@"Chime") performClick:nil];
@@ -134,6 +158,8 @@ int main() {
         [chaos sendAction:chaos.action to:chaos.target];
         auto saved=gl::favorite(path);
         assert(saved.style==sf::Art::Prism && saved.chaos==75 && chaos.integerValue==75 && saved.color==5);
+        [button(body,@"Preview") performClick:nil];
+        assert(previews==2 && previewed==saved && !feed);
         selectItem(order,@"Sequential");
         assert(!gl::favorite(path).shuffle && gl::favorite(path).enabled==saved.enabled);
         selectItem(order,@"Shuffle");
@@ -163,6 +189,8 @@ int main() {
             assert(NSMinY(first)>NSMaxY(second) && NSMinY(second)>NSMaxY(bounds(body,@"Activate Glimlow")));
             capture(body,appearance);
             NSRect update = bounds(body,@"Check for Updates…");
+            NSRect preview=bounds(body,@"Preview");
+            assert(NSMidY(preview)==NSMidY(update) && NSMaxX(preview)<=NSMinX(update));
             NSRect activate = bounds(body,@"Activate Glimlow");
             NSRect timer = bounds(body,@"Configure Timer…");
             NSRect choose = bounds(body,@"Choose Saver…");

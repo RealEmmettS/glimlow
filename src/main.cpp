@@ -14,6 +14,7 @@ constexpr wchar_t windowClass[]=L"GlimlowWindow";
 constexpr wchar_t title[]=L"Glimlow";
 constexpr UINT reconfigure=WM_APP+1;
 constexpr UINT toggle=WM_APP+2;
+constexpr UINT endPreview=WM_APP+3;
 
 static BOOL CALLBACK monitorRect(HMONITOR,HDC,LPRECT rect,LPARAM ptr) {
     auto& list=*reinterpret_cast<std::vector<RECT>*>(ptr);
@@ -41,13 +42,31 @@ class App {
     std::unique_ptr<Renderer> gpu;
     std::unique_ptr<Timing> timing;
     HWND dialog=nullptr;
+    SettingsPreview settingsPreview;
     settings::Playback playback{Art::Evolve,[this](Preferences prefs,Setting setting){
         if(setting==Setting::Audio) {
             if(options.mode==Mode::App && active()) systemAudio.select(prefs.audio);
             return;
         }
         for(size_t i=0;i<displays.size();i++) displays[i].journey.apply(elapsed,int(i),prefs,setting);
+    },[this](HWND settings,Preferences prefs){
+        if(settingsPreview.active() || full || !active()) return;
+        settingsPreview.begin(displays.front().journey,elapsed,prefs);
+        ShowWindow(settings,SW_HIDE);
+        EnableWindow(mainWindow,TRUE);
+        exchange();
+        SetForegroundWindow(mainWindow);
     }};
+    void returnToSettings() {
+        if(options.mode==Mode::Settings) {quit();return;}
+        if(!settingsPreview.active()) return;
+        settingsPreview.end(displays.front().journey,elapsed);
+        exchange();
+        EnableWindow(mainWindow,FALSE);
+        ShowWindow(dialog,SW_SHOW);
+        SetForegroundWindow(dialog);
+        SetFocus(GetDlgItem(dialog,189));
+    }
     void showSettings() {
         if(IsWindow(dialog)) {SetForegroundWindow(dialog);return;}
         initSettings();
@@ -73,7 +92,7 @@ class App {
     bool saver() const {return options.mode==Mode::Saver;}
     bool active() const {return running && state.active();}
     void power() {
-        bool request=stayAwake(full && !saver(),active(),state.ac);
+        bool request=stayAwake(full && options.mode==Mode::App && !settingsPreview.active(),active(),state.ac);
         if (request!=holding) {
             EXECUTION_STATE flags=ES_CONTINUOUS;
             if(request) flags|=ES_SYSTEM_REQUIRED|ES_DISPLAY_REQUIRED;
@@ -160,6 +179,15 @@ class App {
     }
     LRESULT message(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
         const bool primary=hwnd==mainWindow;
+        if(settingsPreview.active() || options.mode==Mode::Settings) {
+            if(msg==WM_CLOSE || msg==WM_LBUTTONDOWN || msg==WM_RBUTTONDOWN ||
+               msg==WM_MBUTTONDOWN || msg==WM_XBUTTONDOWN || msg==WM_POINTERDOWN ||
+               (msg==WM_KEYDOWN && w==VK_ESCAPE)) {
+                PostMessageW(mainWindow,endPreview,0,0);
+                return 0;
+            }
+            if(msg==WM_KEYDOWN) return 0;
+        }
         switch(msg) {
         case WM_ERASEBKGND: return 1;
         case WM_PAINT: {
@@ -188,7 +216,8 @@ class App {
             state.notify(msg,w,l);
             power();return 0;
         case WM_SYSCOMMAND:
-            if(full && (w&0xfff0)==SC_SCREENSAVE && !(w&SCF_ISSECURE)) return 0;
+            if(full && !settingsPreview.active() && options.mode!=Mode::Settings &&
+               (w&0xfff0)==SC_SCREENSAVE && !(w&SCF_ISSECURE)) return 0;
             if((w&0xfff0)==SC_MAXIMIZE) return 0;
             break;
         case WM_ACTIVATEAPP:
@@ -301,7 +330,7 @@ class App {
         quality.sample(timing->result(*gpu));
     }
 public:
-    App(HINSTANCE h,Options o):options(o),instance(h),full(o.mode==Mode::Saver) {}
+    App(HINSTANCE h,Options o):options(o),instance(h),full(o.mode==Mode::Saver || o.mode==Mode::Settings) {}
     ~App() {
         quit();
         if(supply) UnregisterPowerSettingNotification(supply);
@@ -311,9 +340,9 @@ public:
         displays.clear();
         if(IsWindow(mainWindow)) DestroyWindow(mainWindow);
     }
-    void run();
+    void run(Preferences initial);
 };
-void App::run() {
+void App::run(Preferences initial) {
     WNDCLASSEX wc{sizeof(WNDCLASSEX)};
     wc.lpfnWndProc=proc;wc.hInstance=instance;
     wc.lpszClassName=windowClass;
@@ -321,12 +350,13 @@ void App::run() {
     wc.hIconSm=static_cast<HICON>(LoadImage(instance,MAKEINTRESOURCE(100),IMAGE_ICON,
         GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED));
     wc.hbrBackground=static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
-    if(!RegisterClassEx(&wc)) throw std::runtime_error("Cannot register main window");
+    if(!RegisterClassEx(&wc) && GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)
+        throw std::runtime_error("Cannot register main window");
     restored=windowBounds(MonitorFromPoint({},MONITOR_DEFAULTTOPRIMARY));
     if(preview() && !IsWindow(options.parent)) return;
     mainWindow=createWindow(restored,true);
     displays.emplace_back(mainWindow);
-    displays.front().journey=Journey(favorite());
+    displays.front().journey=Journey(initial);
     GetCursorPos(&lastMouse);
     supply=RegisterPowerSettingNotification(mainWindow,&GUID_ACDC_POWER_SOURCE,DEVICE_NOTIFY_WINDOW_HANDLE);
     panel=RegisterPowerSettingNotification(mainWindow,&GUID_SESSION_DISPLAY_STATUS,DEVICE_NOTIFY_WINDOW_HANDLE);
@@ -341,7 +371,8 @@ void App::run() {
         MSG m{};
         while(running && PeekMessage(&m,nullptr,0,0,PM_REMOVE)) {
             if(m.message==WM_QUIT) quit();
-            else if(IsWindow(dialog) && IsDialogMessageW(dialog,&m)) continue;
+            else if(m.hwnd==mainWindow && m.message==endPreview) returnToSettings();
+            else if(IsWindowVisible(dialog) && IsDialogMessageW(dialog,&m)) continue;
             else if(m.hwnd==mainWindow && m.message==toggle) exchange();
             else if(m.hwnd==mainWindow && m.message==reconfigure) layout();
             else {TranslateMessage(&m);DispatchMessage(&m);}
@@ -389,10 +420,20 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
     LocalFree(argv);
     if(args.mode==Mode::Invalid) return 1;
     if(args.mode==Mode::Settings) {
-        preferences(IsWindow(args.parent)?args.parent:nullptr);
+        // The Control Panel's /c dialog has no desktop renderer to borrow.
+        initSettings();
+        settings::Playback controls{Art::Evolve,{},[&](HWND dlg,Preferences prefs){
+            ShowWindow(dlg,SW_HIDE);
+            try {App(instance,args).run(prefs);}
+            catch(const std::exception& e) {MessageBoxA(dlg,e.what(),"Glimlow",MB_OK|MB_ICONERROR);}
+            ShowWindow(dlg,SW_SHOW);
+            SetFocus(GetDlgItem(dlg,189));
+        }};
+        DialogBoxParamW(instance,MAKEINTRESOURCEW(201),IsWindow(args.parent)?args.parent:nullptr,
+                        configure,reinterpret_cast<LPARAM>(&controls));
         return 0;
     }
-    try {App(instance,args).run();}
+    try {App(instance,args).run(favorite());}
     catch(const std::exception& e) {
         if(args.mode==Mode::App) MessageBoxA(nullptr,e.what(),"Glimlow",MB_OK|MB_ICONERROR);
         return 1;

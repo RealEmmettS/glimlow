@@ -64,7 +64,7 @@ inline void display(HWND dlg,const update::Progress &p) {
     ShowWindow(GetDlgItem(dlg,187),p.known() || p.verifying?SW_SHOWNA:SW_HIDE);
 }
 inline void showTransfer(HWND dlg,bool active) {
-    for(int id:{104,111,112}) ShowWindow(GetDlgItem(dlg,id),active?SW_HIDE:SW_SHOWNA);
+    for(int id:{104,111,112,189}) ShowWindow(GetDlgItem(dlg,id),active?SW_HIDE:SW_SHOWNA);
     for(int id:{186,188}) ShowWindow(GetDlgItem(dlg,id),active?SW_SHOWNA:SW_HIDE);
     if(active) {
         SendDlgItemMessageW(dlg,187,PBM_SETRANGE32,0,1000);

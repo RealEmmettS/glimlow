@@ -1,6 +1,7 @@
 #include "activation.h"
 #include "preferred_style.h"
 #include "gallery.h"
+#include "gallery_controls.h"
 #include "system_audio.h"
 #include <algorithm>
 #include <bit>
@@ -78,6 +79,9 @@ struct Settings {
     GtkWindow *window;
     GtkWidget *activate,*active,*playback,*delay,*editor,*spin,*timer,*disable,*startup,*off;
     void (*play)(sf::Preferences,sf::Setting);
+    PreviewAction preview=nullptr;
+    sf::GalleryScroll swipe;
+    bool phased=false;
     GtkWidget *styles[sf::count+1],*checks[sf::count+1],*playing;
     GtkWidget *galleryTitle,*pageNumber,*hint,*back,*next,*edit,*all,*order,*audio,*audioStatus;
     static constexpr int pages=(sf::count+5)/6;
@@ -258,6 +262,28 @@ struct Settings {
         }),this);
     }
     void gallery(GtkWidget *root,sf::Art initial) {
+        auto scroll=gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_BOTH_AXES);
+        gtk_event_controller_set_name(scroll,"Preset pages");
+        gtk_event_controller_set_propagation_phase(scroll,GTK_PHASE_CAPTURE);
+        g_signal_connect(scroll,"scroll-begin",G_CALLBACK(+[](GtkEventControllerScroll*,gpointer data){
+            auto s=static_cast<Settings*>(data);
+            s->swipe.reset();
+            s->phased=true;
+        }),this);
+        g_signal_connect(scroll,"scroll-end",G_CALLBACK(+[](GtkEventControllerScroll*,gpointer data){
+            auto s=static_cast<Settings*>(data);
+            s->swipe.reset();
+            s->phased=false;
+        }),this);
+        g_signal_connect(scroll,"scroll",G_CALLBACK(+[](GtkEventControllerScroll *controller,double dx,double dy,gpointer data)->gboolean{
+            auto s=static_cast<Settings*>(data);
+            double unit=gtk_event_controller_scroll_get_unit(controller)==GDK_SCROLL_UNIT_SURFACE ?
+                1 : sf::GalleryScroll::threshold;
+            int step=s->swipe.move(dx*unit,dy*unit,g_get_monotonic_time()/1.e6,s->phased);
+            if(step) s->choose(step>0?s->next:s->back);
+            return s->swipe.horizontal();
+        }),this);
+        gtk_widget_add_controller(root,scroll);
         auto heading=box(GTK_ORIENTATION_HORIZONTAL,8);
         auto action=[this](const char *title) {
             auto button=gtk_button_new_with_label(title);
@@ -345,7 +371,6 @@ struct Settings {
                 static_cast<Settings*>(data)->choose(button);
             }),this);
         }
-        appearanceControls(root);
     }
 
     void refresh(int minutes) {
@@ -383,7 +408,7 @@ struct Settings {
 };
 }
 
-GtkWindow *showSettings(GtkWindow *parent,sf::Art initial,void (*play)(sf::Preferences,sf::Setting)){
+GtkWindow *showSettings(GtkWindow *parent,sf::Art initial,void (*play)(sf::Preferences,sf::Setting),PreviewAction preview){
     auto window=GTK_WINDOW(gtk_window_new());
     gtk_window_set_title(window,"Glimlow Settings");
     gtk_window_set_transient_for(window,parent);
@@ -398,6 +423,7 @@ GtkWindow *showSettings(GtkWindow *parent,sf::Art initial,void (*play)(sf::Prefe
     gtk_widget_add_controller(GTK_WIDGET(window),keys);
     auto s=new Settings{window};
     s->play=play;
+    s->preview=preview;
     g_object_set_data_full(G_OBJECT(window),"settings",s,[](gpointer data){delete static_cast<Settings*>(data);});
     auto shell=box(GTK_ORIENTATION_VERTICAL,0);
     gtk_window_set_child(window,shell);
@@ -408,8 +434,19 @@ GtkWindow *showSettings(GtkWindow *parent,sf::Art initial,void (*play)(sf::Prefe
     gtk_image_set_pixel_size(GTK_IMAGE(icon),44);
     auto update=gtk_button_new_with_label("Check for Updates…");
     g_signal_connect(update,"clicked",G_CALLBACK(checkUpdates),window);
+    auto actions=box(GTK_ORIENTATION_HORIZONTAL,10);
+    auto tryIt=gtk_button_new_with_label("Preview");
+    gtk_widget_set_tooltip_text(tryIt,"Preview full screen. Click or press Escape to return.");
+    gtk_widget_set_sensitive(tryIt,preview!=nullptr);
+    g_signal_connect(tryIt,"clicked",G_CALLBACK(+[](GtkButton*,gpointer data){
+        auto s=static_cast<Settings*>(data);
+        if(s->preview) s->preview(s->window,sf::previewChoice(glimlow::favorite(),s->editing));
+    }),s);
+    g_object_bind_property(update,"visible",tryIt,"visible",G_BINDING_SYNC_CREATE);
+    if(preview) g_object_bind_property(update,"sensitive",tryIt,"sensitive",G_BINDING_SYNC_CREATE);
+    append(actions,tryIt);append(actions,update);
     auto version=label("Version " GLIMLOW_VERSION,"dim-label");
-    auto header=row(icon,"Glimlow",version,update,true);
+    auto header=row(icon,"Glimlow",version,actions,true);
     margins(header,22,16);
     append(shell,header);
     append(shell,gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
@@ -433,7 +470,11 @@ GtkWindow *showSettings(GtkWindow *parent,sf::Art initial,void (*play)(sf::Prefe
     auto root=box(GTK_ORIENTATION_VERTICAL,0);
     margins(root,22,18);
     gtk_scrolled_window_set_child(scroll,root);
-    s->gallery(root,initial);
+    auto gallery=box(GTK_ORIENTATION_VERTICAL,0);
+    gtk_widget_set_name(gallery,"presets");
+    append(root,gallery);
+    s->gallery(gallery,initial);
+    s->appearanceControls(root);
     auto heading=label("Screen Saver","heading");
     gtk_widget_set_margin_top(heading,20);gtk_widget_set_margin_bottom(heading,10);
     append(root,heading);

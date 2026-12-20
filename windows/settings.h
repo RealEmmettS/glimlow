@@ -2,6 +2,7 @@
 #include <string>
 #include <objbase.h>
 #include <commctrl.h>
+#include <windowsx.h>
 #include "update.h"
 #include "settings_view.h"
 #include "system_audio.h"
@@ -42,8 +43,9 @@ inline void displayAudio(HWND dlg,const settings::View &view) {
     else SetTimer(dlg,181,500,nullptr);
 }
 inline void displayPreferences(HWND dlg,settings::View &view,Preferences prefs) {
-    auto playing=view.playback?view.playback->playing:prefs.style;
-    auto text=(view.playback?L"Playing now · ":L"Saved · ")+settings::wide(styleName(playing));
+    bool live=view.playback && view.playback->apply;
+    auto playing=live?view.playback->playing:prefs.style;
+    auto text=(live?L"Playing now · ":L"Saved · ")+settings::wide(styleName(playing));
     SetDlgItemTextW(dlg,115,text.c_str());
     auto title=view.editing?L"Included · "+std::to_wstring(std::popcount(prefs.enabled))+L" of "+std::to_wstring(count)
         :prefs.style==Art::Evolve?std::wstring(L"Preferred style"):L"Preferred style · "+settings::wide(styleName(prefs.style));
@@ -140,6 +142,7 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
         view=new settings::View;
         SetWindowLongPtrW(dlg,DWLP_USER,reinterpret_cast<LONG_PTR>(view));
         view->playback=reinterpret_cast<settings::Playback*>(param);
+        EnableWindow(GetDlgItem(dlg,189),view->playback && view->playback->preview);
         view->fonts(dlg);
         for(auto name:{L"Sequential",L"Shuffle"}) SendDlgItemMessageW(dlg,175,CB_ADDSTRING,0,(LPARAM)name);
         for(auto name:{L"Off",L"Ambient",L"Visualizer"}) SendDlgItemMessageW(dlg,181,CB_ADDSTRING,0,(LPARAM)name);
@@ -186,7 +189,7 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
     // A pending update must never prevent turning off system audio.
     if(!IsWindowEnabled(GetDlgItem(dlg,104)) && (msg==WM_CLOSE || (msg==WM_COMMAND && LOWORD(w)!=181)))return TRUE;
     if(msg==WM_CLOSE || (msg==WM_COMMAND && (LOWORD(w)==IDCANCEL || LOWORD(w)==IDOK))) {
-        if(view->playback) {
+        if(view->playback && view->playback->apply) {
             auto parent=GetParent(dlg);
             if(parent) EnableWindow(parent,TRUE);
             DestroyWindow(dlg);
@@ -197,8 +200,25 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
         changePreference(dlg,*view,Setting::Chaos,int(SendDlgItemMessageW(dlg,171,TBM_GETPOS,0,0)));
         return TRUE;
     }
+    if(msg==WM_MOUSEHWHEEL) {
+        POINT p{GET_X_LPARAM(param),GET_Y_LPARAM(param)};
+        auto area=settings::galleryBounds(dlg);
+        if(!ScreenToClient(dlg,&p) || !PtInRect(&area,p)) {
+            view->swipe.reset();
+            return FALSE;
+        }
+        double dx=GET_WHEEL_DELTA_WPARAM(w)*GalleryScroll::threshold/WHEEL_DELTA;
+        int step=view->swipe.move(dx,0,GetTickCount64()/1000.,false);
+        if(step) SendMessageW(dlg,WM_COMMAND,MAKEWPARAM(step>0?179:178,BN_CLICKED),0);
+        return TRUE;
+    }
     if(msg!=WM_COMMAND) return FALSE;
     int id=LOWORD(w);
+    if(id==189 && HIWORD(w)==BN_CLICKED) {
+        if(view->playback && view->playback->preview)
+            view->playback->preview(dlg,previewChoice(favorite(),view->editing));
+        return TRUE;
+    }
     if(id>=161 && id<=166 && HIWORD(w)==STN_CLICKED) {
         id-=10;
         SetFocus(GetDlgItem(dlg,id));
@@ -309,9 +329,5 @@ inline INT_PTR CALLBACK configure(HWND dlg,UINT msg,WPARAM w,LPARAM param) {
 inline void initSettings() {
     INITCOMMONCONTROLSEX controls{sizeof(controls),ICC_BAR_CLASSES|ICC_PROGRESS_CLASS};
     InitCommonControlsEx(&controls);
-}
-inline void preferences(HWND owner) {
-    initSettings();
-    DialogBoxW(GetModuleHandle(nullptr),MAKEINTRESOURCEW(201),owner,configure);
 }
 }

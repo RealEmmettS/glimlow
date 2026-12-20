@@ -86,13 +86,18 @@ int main() {
     assert(disposition==REG_CREATED_NEW_KEY);
     assert(RegOverridePredefKey(HKEY_CURRENT_USER,root)==ERROR_SUCCESS);
     sf::initSettings();
-    int applied=0;
+    int applied=0,previews=0;
+    sf::Preferences previewed;
     sf::Setting last=sf::Setting::Style;
     Playback playback{sf::Art::Evolve,[&](sf::Preferences p,sf::Setting setting){
         last=setting;
         ++applied;
         if(setting==sf::Setting::Audio) sf::systemAudio.select(p.audio);
         else assert(p.audio==sf::AudioMode::Off);
+    },[&](HWND owner,sf::Preferences choice){
+        assert(IsWindow(owner));
+        ++previews;
+        previewed=choice;
     }};
     HWND dlg=CreateDialogParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(201),nullptr,sf::configure,(LPARAM)&playback);
     assert(dlg);
@@ -102,6 +107,7 @@ int main() {
     view->display(dlg,L"Ribbons",false,L"5 minutes",L"No saved selection",false);
     for(int id:{111,112,113,121,122,131,132,141,142}) bounds(dlg,id);
     RECT update=bounds(dlg,104),activate=bounds(dlg,101),timer=bounds(dlg,102),choose=bounds(dlg,103);
+    assert(bounds(dlg,112).right<bounds(dlg,189).left && bounds(dlg,189).right<update.left);
     assert(update.bottom<activate.top && activate.bottom<timer.top && timer.bottom<choose.top);
     assert(activate.left==timer.left && timer.left==choose.left && !view->restore);
     assert(!IsWindowVisible(GetDlgItem(dlg,124)));
@@ -110,6 +116,7 @@ int main() {
     job->downloading=true;
     EnableWindow(GetDlgItem(dlg,104),FALSE);
     sf::winupdate::showTransfer(dlg,true);
+    assert(!IsWindowVisible(GetDlgItem(dlg,189)));
     auto refreshProgress=[&] {SendMessageW(dlg,WM_TIMER,sf::winupdate::timer,0);};
     job->transfer.received=1250000;
     refreshProgress();
@@ -139,6 +146,20 @@ int main() {
         SendMessageW(dlg,WM_COMMAND,MAKEWPARAM(id,CBN_SELCHANGE),0);
     };
     auto click=[&](int id){SendDlgItemMessageW(dlg,id,BM_CLICK,0,0);};
+    auto wheel=[&](int id,int delta) {
+        RECT r{};
+        GetWindowRect(GetDlgItem(dlg,id),&r);
+        SendMessageW(dlg,WM_MOUSEHWHEEL,MAKEWPARAM(0,delta),MAKELPARAM((r.left+r.right)/2,(r.top+r.bottom)/2));
+    };
+    wheel(171,120);
+    wheel(161,30);
+    assert(view->page==0);
+    wheel(161,90);
+    wheel(161,120);
+    assert(view->page==1);
+    view->swipe.reset();
+    wheel(161,-120);
+    assert(view->page==0 && !applied && sf::value(sf::prefsKey,L"Playback").empty());
     for(int i=0;i<sf::count;i++) {
         int slot=i%pageSize;
         if(i && !slot) click(179);
@@ -164,6 +185,9 @@ int main() {
         assert(last==sf::Setting::Rotation && sf::favorite().enabled==(sf::allStyles<<(i+1)&sf::allStyles));
     }
     assert(!IsWindowEnabled(GetDlgItem(dlg,153)));
+    click(189);
+    assert(previews==1 && previewed.style==sf::Art::Evolve && previewed.shuffle && previewed.enabled==(1u<<14));
+    assert(view->editing && view->page==2 && sf::favorite().style==sf::Art::Chime);
     click(177);
     assert(sf::favorite().enabled==sf::allStyles && sf::favorite().shuffle);
     click(153);
@@ -232,6 +256,8 @@ int main() {
     auto prefs=sf::favorite();
     assert(prefs.shuffle && prefs.enabled==before.enabled);
     assert(prefs.style==sf::Art::Prism && prefs.color==5 && prefs.chaos==75 && applied>=10);
+    click(189);
+    assert(previews==2 && previewed==prefs);
     for(auto mode:{sf::Mode::App,sf::Mode::Preview,sf::Mode::Saver}) {
         sf::Journey journey(sf::favorite());
         for(double elapsed:{0.,40.}) {

@@ -1,4 +1,5 @@
 #import "Canvas.h"
+#include "gallery_controls.h"
 #include "system_audio.h"
 #import "PreferredStyle.h"
 #import <IOKit/pwr_mgt/IOPMLib.h>
@@ -24,6 +25,8 @@ static bool onAC() {
 @end
 @implementation Glimlow {
     GLWindow *_main;
+    NSWindow *_previewSettings;
+    sf::SettingsPreview _preview;
     NSMutableArray<NSWindow*> *_screens;
     BOOL _sleeping,_locked,_off,_full,_hidden,_ac,_cursor;
     double _start,_last,_elapsed,_input,_powerCheck;
@@ -53,7 +56,7 @@ static bool onAC() {
     if(hide) [NSCursor hide];else [NSCursor unhide];
 }
 -(void)power:(BOOL)active {
-    BOOL request=sf::stayAwake(_full,active,_ac);
+    BOOL request=sf::stayAwake(_full && !_preview.active(),active,_ac);
     if(request && !_assertion) IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep,
         kIOPMAssertionLevelOn,CFSTR("Glimlow fullscreen on external power"),&_assertion);
     if(!request && _assertion) {IOPMAssertionRelease(_assertion);_assertion=0;}
@@ -84,10 +87,16 @@ static bool onAC() {
         NSApp.presentationOptions=NSApplicationPresentationDefault;
         if(!_main.screen) [_main center];
         [_main makeKeyAndOrderFront:nil];
+        if(_preview.active()) {
+            _preview.end(((GLCanvas*)_main.contentView)->journey,_elapsed);
+            [_previewSettings makeKeyAndOrderFront:nil];
+            _previewSettings=nil;
+        }
     }
     [self cursor:_full]; [self power:_full && NSApp.isActive];
 }
 -(void)select:(sf::Art)art {
+    if(_preview.active()) return;
     GLCanvas *first=(GLCanvas*)_main.contentView;
     first->journey.select(_elapsed,0,art);
     updatePlayingStyle(art);
@@ -100,6 +109,7 @@ static bool onAC() {
 -(void)choose:(NSMenuItem*)item {[self select:sf::styleAt((int)item.tag)];}
 -(void)updateApp:(id)sender {checkForUpdates();}
 -(void)preferences:(id)sender {
+    if(_preview.active()) { [self toggle:nil]; return; }
     if(_full) [self toggle:nil];
     showPreferences(((GLCanvas*)_main.contentView).playingStyle, ^(sf::Preferences choice,sf::Setting setting){
         if(setting==sf::Setting::Audio) {
@@ -113,10 +123,24 @@ static bool onAC() {
             GLCanvas *v=(GLCanvas*)window.contentView;
             v->journey.apply(self->_elapsed,(int)v.index,choice,setting);
         }
+    }, ^(NSWindow *settings,sf::Preferences choice){
+        if(self->_preview.active() || self->_full || self->_locked) return;
+        self->_previewSettings=settings;
+        self->_preview.begin(((GLCanvas*)self->_main.contentView)->journey,self->_elapsed,choice);
+        [settings orderOut:nil];
+        [self toggle:nil];
     });
 }
 -(NSEvent*)event:(NSEvent*)e {
     if(NSApp.modalWindow || _main.attachedSheet || !e.window || (e.window!=_main && ![_screens containsObject:e.window])) return e;
+    if(_preview.active()) {
+        if(e.type==NSEventTypeLeftMouseDown || e.type==NSEventTypeRightMouseDown ||
+           e.type==NSEventTypeOtherMouseDown || (e.type==NSEventTypeKeyDown && e.keyCode==53)) {
+            [self toggle:nil];
+            return nil;
+        }
+        return e.type==NSEventTypeKeyDown && !(e.modifierFlags&NSEventModifierFlagCommand) ? nil : e;
+    }
     if(e.type==NSEventTypeMouseMoved) {
         NSPoint p=NSEvent.mouseLocation;
         if(fabs(p.x-_mouse.x)>4 || fabs(p.y-_mouse.y)>4) {_mouse=p; _input=CACurrentMediaTime();}
@@ -171,7 +195,11 @@ static bool onAC() {
 -(void)applicationDidChangeScreenParameters:(NSNotification*)note {[self displayChanged:note];}
 -(void)applicationWillTerminate:(NSNotification*)note {[_clock invalidate];sf::systemAudio.stop();[self power:NO];[self cursor:NO];}
 -(BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)app {return YES;}
--(BOOL)windowShouldClose:(NSWindow*)sender { [NSApp terminate:nil];return NO; }
+-(BOOL)windowShouldClose:(NSWindow*)sender {
+    if(_preview.active()) [self toggle:nil];
+    else [NSApp terminate:nil];
+    return NO;
+}
 -(void)applicationDidFinishLaunching:(NSNotification*)note {
     _screens=[NSMutableArray new];
     NSMenu *bar=[NSMenu new]; NSApp.mainMenu=bar;
@@ -197,7 +225,7 @@ static bool onAC() {
     ((GLCanvas*)_main.contentView)->journey=sf::Journey(gl::favorite());
     NSButton *zoom=[_main standardWindowButton:NSWindowZoomButton];zoom.target=self;zoom.action=@selector(toggle:);
     [_main center];[_main makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];
-    [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown|NSEventMaskMouseMoved|NSEventMaskLeftMouseDown|NSEventMaskRightMouseDown|NSEventMaskScrollWheel handler:^NSEvent*(NSEvent *e){return [self event:e];}];
+    [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown|NSEventMaskMouseMoved|NSEventMaskLeftMouseDown|NSEventMaskRightMouseDown|NSEventMaskOtherMouseDown|NSEventMaskScrollWheel handler:^NSEvent*(NSEvent *e){return [self event:e];}];
     for(NSString *n in @[NSWorkspaceWillSleepNotification,NSWorkspaceDidWakeNotification,NSWorkspaceScreensDidSleepNotification,NSWorkspaceScreensDidWakeNotification,NSWorkspaceSessionDidResignActiveNotification,NSWorkspaceSessionDidBecomeActiveNotification])
         [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(session:) name:n object:nil];
     for(NSString *n in @[@"com.apple.screenIsLocked",@"com.apple.screenIsUnlocked"])

@@ -20,6 +20,10 @@ The shared `Preferences` record stores the style name, palette name and Chaos fr
 
 Each new `Journey` starts with the saved target already selected. Only explicit changes in Settings update the record. Copy the active journey when adding a screen. Check the desktop, idle playback and preview, including a second start with the Linux watcher already running. Test a temporary keyboard choice, change color and motion, then restart and confirm the saved style. Verify that failures to save are visible.
 
+In Settings, swipe both ways over the gallery and check a vertical gesture on a short window. A single horizontal gesture should advance one page even with momentum. Verify the buttons still work, the current choice stays selected and browsing writes nothing. The shared `GalleryScroll` accepts logical pixels and treats a wheel detent as a page. AppKit and GTK supply gesture boundaries. Windows uses a pause between horizontal wheel events.
+
+Choose **Preview** with a favorite, Automatic and a subset in **Edit rotation**. Check every display, the palette, Chaos and an already active audio response. Move the pointer, then exit once by clicking and once with Escape. Verify the same Settings page and editing state, a resumed temporary style or interrupted transition, and unchanged sleep, lock and saver settings. Windows CI also exercises the standalone `/c` dialog separately from the system's embedded `/p` preview. Linux smoke tests cover both exits on X11 and Wayland.
+
 `Appearance` blends hues across the shorter arc of the color wheel and integrates speed as Chaos changes. Its clock only drives the artwork. Check `build-mac/GlimlowLab 960 540 90 2 40 5 75` for 90 BGRA frames of Prism with Teal and Chaos 75. Omit the two trailing arguments for the original reference frames. Check light and dark regions and detail across all 15 styles, including rapid slider changes.
 
 Run `python3 tools/gallery.py --refresh` with FFmpeg to update the native 240 × 108 previews from the HLSL artwork posters. CMake embeds the checked-in PPM files in registry order without a runtime image codec or network request.

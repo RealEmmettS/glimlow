@@ -102,8 +102,10 @@ gboolean finish(gpointer data){
     return G_SOURCE_REMOVE;
 }
 void download(Result *r){
-    gtk_widget_set_sensitive(r->button,FALSE);gtk_button_set_label(GTK_BUTTON(r->button),r->offer.url.empty()?"Checking…":"Downloading…");
-    if(!r->offer.url.empty()) r->progress.show(r->owner);
+    if(r->offer.url.empty()) {
+        gtk_widget_set_sensitive(r->button,FALSE);
+        gtk_button_set_label(GTK_BUTTON(r->button),"Checking…");
+    } else r->progress.show(r->owner,r->button);
     std::thread([r]{
         try {
             if(r->offer.url.empty()){
